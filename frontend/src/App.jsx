@@ -7,6 +7,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ProfilePage from "./pages/ProfilePage";
 import ModulePlaceholder from "./pages/ModulePlaceholder";
+import ResidentsPage from "./pages/ResidentsPage";
 
 export default function App() {
   return (
@@ -26,8 +27,8 @@ export default function App() {
           >
             <Route path="/profile" element={<ProfilePage />} />
 
-            {/* Replace each placeholder with your real page; keep the path. */}
-            <Route path="/residents" element={<ModulePlaceholder title="Residents & Apartments" owner="Member 2" />} />
+            {/* Member 2 – Residents & Apartments */}
+            <Route path="/residents" element={<ResidentsPage />} />
             <Route path="/fees" element={<ModulePlaceholder title="Fees & Collection" owner="Member 3" />} />
             <Route path="/statistics" element={<ModulePlaceholder title="Statistics" owner="Member 4" />} />
             <Route path="/extras" element={<ModulePlaceholder title="Parking & Utilities (v2.0)" owner="Member 5" />} />
