@@ -10,9 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ApartmentService {
+
+    private static final Set<String> ALLOWED_TYPES = Set.of("RESIDENTIAL", "KIOT", "PENTHOUSE");
 
     private final ApartmentRepository apartmentRepository;
     private final HouseholdRepository householdRepository;
@@ -28,9 +31,9 @@ public class ApartmentService {
     }
 
     @Transactional(readOnly = true)
-    public List<ApartmentResponse> search(String roomCode, Integer floor, String type) {
-        String code = (roomCode == null || roomCode.isBlank()) ? null : roomCode.trim();
-        String t = (type == null || type.isBlank()) ? null : type.trim();
+    public List<ApartmentResponse> search(String keyword, Integer floor, String type) {
+        String code = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        String t = (type == null || type.isBlank()) ? null : type.trim().toUpperCase();
         return apartmentRepository.search(code, floor, t).stream().map(this::toResponse).toList();
     }
 
@@ -75,11 +78,20 @@ public class ApartmentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Apartment not found"));
     }
 
+    private String normalizeType(String type) {
+        String t = type == null ? "" : type.trim().toUpperCase();
+        if (!ALLOWED_TYPES.contains(t)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid apartment type. Allowed: " + ALLOWED_TYPES);
+        }
+        return t;
+    }
+
     private void apply(Apartment a, ApartmentRequest req) {
         a.setRoomCode(req.roomCode().trim());
         a.setFloorNumber(req.floorNumber());
         a.setAreaM2(req.areaM2());
-        a.setApartmentType(req.apartmentType().trim());
+        a.setApartmentType(normalizeType(req.apartmentType()));
         a.setOwnerName(req.ownerName() != null && !req.ownerName().isBlank() ? req.ownerName().trim() : null);
     }
 

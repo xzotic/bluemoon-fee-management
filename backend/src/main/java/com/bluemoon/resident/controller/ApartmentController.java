@@ -21,11 +21,14 @@ public class ApartmentController {
 
     @GetMapping
     public ResponseEntity<List<ApartmentResponse>> list(
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String roomCode,
             @RequestParam(required = false) Integer floor,
             @RequestParam(required = false) String type) {
-        if (roomCode != null || floor != null || type != null) {
-            return ResponseEntity.ok(apartmentService.search(roomCode, floor, type));
+        // keyword matches room code or owner name; roomCode is kept as an alias for older callers
+        String kw = keyword != null ? keyword : roomCode;
+        if (kw != null || floor != null || type != null) {
+            return ResponseEntity.ok(apartmentService.search(kw, floor, type));
         }
         return ResponseEntity.ok(apartmentService.listAll());
     }

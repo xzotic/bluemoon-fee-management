@@ -9,6 +9,56 @@ const STATUS_LABELS = {
   KHAC: "Khác",
 };
 
+const CHANGE_TYPE_LABELS = {
+  TAM_TRU: "Đăng ký tạm trú",
+  TAM_VANG: "Đăng ký tạm vắng",
+  TRO_VE: "Trở lại (hết tạm vắng)",
+  CHUYEN_DEN: "Chuyển đến",
+  CHUYEN_DI: "Chuyển đi",
+  KHAC: "Khác",
+};
+
+const APARTMENT_TYPE_LABELS = { RESIDENTIAL: "Nhà ở", KIOT: "Kiot", PENTHOUSE: "Penthouse" };
+
+const emptyChange = { changeType: "TAM_VANG", fromDate: "", toDate: "", reason: "" };
+
+function downloadCsv(filename, headers, rows) {
+  const esc = (v) => {
+    const s = v === null || v === undefined ? "" : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
+  // The BOM makes Excel open the Vietnamese text correctly.
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const exportApartments = (list) =>
+  downloadCsv(
+    "can-ho.csv",
+    ["Mã phòng", "Tầng", "Diện tích (m2)", "Loại", "Chủ sở hữu"],
+    list.map((a) => [a.roomCode, a.floorNumber, a.areaM2, APARTMENT_TYPE_LABELS[a.apartmentType] || a.apartmentType, a.ownerName])
+  );
+
+const exportHouseholds = (list) =>
+  downloadCsv(
+    "ho-gia-dinh.csv",
+    ["Phòng", "Chủ hộ", "Điện thoại", "Ngày chuyển vào", "Số thành viên"],
+    list.map((h) => [h.roomCode, h.headOfHousehold, h.phone, h.moveInDate, h.memberCount])
+  );
+
+const exportResidents = (list) =>
+  downloadCsv(
+    "nhan-khau.csv",
+    ["Họ tên", "Phòng", "Chủ hộ", "CCCD/CMND", "Ngày sinh", "Tình trạng cư trú", "Ghi chú"],
+    list.map((r) => [r.fullName, r.roomCode, r.headOfHousehold, r.idNumber, r.dateOfBirth, STATUS_LABELS[r.residencyStatus] || r.residencyStatus, r.note])
+  );
+
 const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }));
 
 const emptyApartment = { roomCode: "", floorNumber: "", areaM2: "", apartmentType: "RESIDENTIAL", ownerName: "" };
@@ -64,6 +114,18 @@ function Field({ label: lbl, children }) {
   );
 }
 
+function ListHeader({ title, onExport }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+      <h3 style={{ margin: 0 }}>{title}</h3>
+      <span className="no-print">
+        <button style={btn} onClick={onExport}>Xuất CSV</button>
+        <button style={btn} onClick={() => window.print()}>In</button>
+      </span>
+    </div>
+  );
+}
+
 export default function ResidentsPage() {
   const [tab, setTab] = useState("apartments");
   const [apartments, setApartments] = useState([]);
@@ -84,7 +146,12 @@ export default function ResidentsPage() {
   const [searchStatus, setSearchStatus] = useState("");
   const [searchResults, setSearchResults] = useState({ apartments: [], households: [], residents: [] });
 
-  const [statusModal, setStatusModal] = useState(null);
+  const [searched, setSearched] = useState(false);
+  const [searchFloor, setSearchFloor] = useState("");
+  const [searchType, setSearchType] = useState("");
+
+  // { resident, history, form } while the residency-change dialog is open
+  const [changeModal, setChangeModal] = useState(null);
 
   const showError = (e) => {
     const msg = e?.response?.data?.message || e?.response?.data?.error || e.message || "Có lỗi xảy ra";
@@ -282,15 +349,32 @@ export default function ResidentsPage() {
     }
   };
 
-  const submitStatusChange = async () => {
-    if (!statusModal) return;
+  const openChangeModal = async (r) => {
     try {
-      await residentApi.changeStatus(statusModal.id, {
-        residencyStatus: statusModal.newStatus,
-        note: statusModal.note || null,
+      const history = await residentApi.changes(r.id);
+      setChangeModal({ resident: r, history, form: emptyChange });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const submitChange = async () => {
+    if (!changeModal) return;
+    const { resident, form } = changeModal;
+    if (!form.fromDate) {
+      showError(new Error("Vui lòng chọn ngày bắt đầu"));
+      return;
+    }
+    try {
+      await residentApi.addChange(resident.id, {
+        changeType: form.changeType,
+        fromDate: form.fromDate,
+        toDate: form.toDate || null,
+        reason: form.reason || null,
       });
       showMsg("Đã ghi nhận biến động nhân khẩu");
-      setStatusModal(null);
+      const [history, updated] = await Promise.all([residentApi.changes(resident.id), residentApi.get(resident.id)]);
+      setChangeModal({ resident: updated, history, form: emptyChange });
       loadResidents();
     } catch (err) {
       showError(err);
@@ -301,11 +385,16 @@ export default function ResidentsPage() {
     try {
       setLoading(true);
       const [apts, hhs, res] = await Promise.all([
-        apartmentApi.list({ roomCode: searchKeyword || undefined }),
+        apartmentApi.list({
+          keyword: searchKeyword || undefined,
+          floor: searchFloor || undefined,
+          type: searchType || undefined,
+        }),
         householdApi.list({ keyword: searchKeyword || undefined }),
         residentApi.list({ keyword: searchKeyword || undefined, status: searchStatus || undefined }),
       ]);
       setSearchResults({ apartments: apts, households: hhs, residents: res });
+      setSearched(true);
     } catch (err) {
       showError(err);
     } finally {
@@ -323,9 +412,7 @@ export default function ResidentsPage() {
   return (
     <div>
       <h1 style={{ marginTop: 0 }}>Quản lý Cư dân & Căn hộ</h1>
-      <p style={{ color: "#64748b", marginTop: -8 }}>
-        Thành viên 2 — Quản lý căn hộ, hộ gia đình, nhân khẩu và ghi nhận biến động (tạm trú, tạm vắng…)
-      </p>
+      <style>{`@media print { aside, header, .no-print, button, select, input { display: none !important; } }`}</style>
 
       {error && (
         <div style={{ ...box, background: "#fef2f2", borderColor: "#fecaca", color: "#b91c1c" }}>{error}</div>
@@ -363,16 +450,16 @@ export default function ResidentsPage() {
                   <input style={input} value={aptForm.roomCode} onChange={(e) => setAptForm({ ...aptForm, roomCode: e.target.value })} required />
                 </Field>
                 <Field label="Tầng *">
-                  <input style={input} type="number" min={1} value={aptForm.floorNumber} onChange={(e) => setAptForm({ ...aptForm, floorNumber: e.target.value })} required />
+                  <input style={input} type="number" min={1} max={30} value={aptForm.floorNumber} onChange={(e) => setAptForm({ ...aptForm, floorNumber: e.target.value })} required />
                 </Field>
                 <Field label="Diện tích (m²) *">
                   <input style={input} type="number" step="0.01" min={0.01} value={aptForm.areaM2} onChange={(e) => setAptForm({ ...aptForm, areaM2: e.target.value })} required />
                 </Field>
                 <Field label="Loại">
                   <select style={input} value={aptForm.apartmentType} onChange={(e) => setAptForm({ ...aptForm, apartmentType: e.target.value })}>
-                    <option value="RESIDENTIAL">Nhà ở</option>
-                    <option value="KIOT">Kiot</option>
-                    <option value="PENHOUSE">Penhouse</option>
+                    {Object.entries(APARTMENT_TYPE_LABELS).map(([value, lbl]) => (
+                      <option key={value} value={value}>{lbl}</option>
+                    ))}
                   </select>
                 </Field>
                 <Field label="Chủ sở hữu">
@@ -389,7 +476,7 @@ export default function ResidentsPage() {
           </div>
 
           <div style={box}>
-            <h3 style={{ marginTop: 0 }}>Danh sách căn hộ ({apartments.length})</h3>
+            <ListHeader title={`Danh sách căn hộ (${apartments.length})`} onExport={() => exportApartments(apartments)} />
             <table style={table}>
               <thead>
                 <tr>
@@ -407,7 +494,7 @@ export default function ResidentsPage() {
                     <td style={td}>{a.roomCode}</td>
                     <td style={td}>{a.floorNumber}</td>
                     <td style={td}>{a.areaM2} m²</td>
-                    <td style={td}>{a.apartmentType}</td>
+                    <td style={td}>{APARTMENT_TYPE_LABELS[a.apartmentType] || a.apartmentType}</td>
                     <td style={td}>{a.ownerName || "—"}</td>
                     <td style={td}>
                       <button style={btn} onClick={() => editApartment(a)}>Sửa</button>
@@ -458,7 +545,7 @@ export default function ResidentsPage() {
           </div>
 
           <div style={box}>
-            <h3 style={{ marginTop: 0 }}>Danh sách hộ gia đình ({households.length})</h3>
+            <ListHeader title={`Danh sách hộ gia đình (${households.length})`} onExport={() => exportHouseholds(households)} />
             <table style={table}>
               <thead>
                 <tr>
@@ -517,7 +604,7 @@ export default function ResidentsPage() {
                   <input style={input} type="date" value={resForm.dateOfBirth} onChange={(e) => setResForm({ ...resForm, dateOfBirth: e.target.value })} />
                 </Field>
                 <Field label="Tình trạng cư trú *">
-                  <select style={input} value={resForm.residencyStatus} onChange={(e) => setResForm({ ...resForm, residencyStatus: e.target.value })}>
+                  <select style={input} disabled={Boolean(editingResId)} title={editingResId ? "Dùng nút Biến động để đổi tình trạng cư trú" : ""} value={resForm.residencyStatus} onChange={(e) => setResForm({ ...resForm, residencyStatus: e.target.value })}>
                     {STATUS_OPTIONS.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
@@ -537,7 +624,7 @@ export default function ResidentsPage() {
           </div>
 
           <div style={box}>
-            <h3 style={{ marginTop: 0 }}>Danh sách nhân khẩu ({residents.length})</h3>
+            <ListHeader title={`Danh sách nhân khẩu (${residents.length})`} onExport={() => exportResidents(residents)} />
             <table style={table}>
               <thead>
                 <tr>
@@ -563,12 +650,7 @@ export default function ResidentsPage() {
                     <td style={td} title={r.note}>{r.note ? (r.note.length > 30 ? r.note.slice(0, 30) + "…" : r.note) : "—"}</td>
                     <td style={td}>
                       <button style={btn} onClick={() => editResident(r)}>Sửa</button>
-                      <button
-                        style={btn}
-                        onClick={() => setStatusModal({ id: r.id, currentStatus: r.residencyStatus, newStatus: r.residencyStatus, note: "" })}
-                      >
-                        Biến động
-                      </button>
+                      <button style={btn} onClick={() => openChangeModal(r)}>Biến động</button>
                       <button style={btnDanger} onClick={() => deleteResident(r.id)}>Xóa</button>
                     </td>
                   </tr>
@@ -587,8 +669,19 @@ export default function ResidentsPage() {
           <div style={box}>
             <h3 style={{ marginTop: 0 }}>Tra cứu / Lọc thông tin</h3>
             <FormRow>
-              <Field label="Từ khóa (tên, phòng, CCCD, SĐT…)">
+              <Field label="Từ khóa (tên, chủ sở hữu, phòng, CCCD, SĐT…)">
                 <input style={input} value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} placeholder="Nhập từ khóa..." />
+              </Field>
+              <Field label="Tầng (căn hộ)">
+                <input style={input} type="number" min={1} max={30} value={searchFloor} onChange={(e) => setSearchFloor(e.target.value)} />
+              </Field>
+              <Field label="Loại căn hộ">
+                <select style={input} value={searchType} onChange={(e) => setSearchType(e.target.value)}>
+                  <option value="">— Tất cả —</option>
+                  {Object.entries(APARTMENT_TYPE_LABELS).map(([value, lbl]) => (
+                    <option key={value} value={value}>{lbl}</option>
+                  ))}
+                </select>
               </Field>
               <Field label="Tình trạng cư trú">
                 <select style={input} value={searchStatus} onChange={(e) => setSearchStatus(e.target.value)}>
@@ -602,9 +695,17 @@ export default function ResidentsPage() {
             <button style={btnPrimary} onClick={doSearch}>Tìm kiếm</button>
           </div>
 
+          {searched &&
+            !loading &&
+            searchResults.residents.length === 0 &&
+            searchResults.households.length === 0 &&
+            searchResults.apartments.length === 0 && (
+              <div style={box}>Không tìm thấy kết quả phù hợp.</div>
+            )}
+
           {searchResults.residents.length > 0 && (
             <div style={box}>
-              <h3 style={{ marginTop: 0 }}>Nhân khẩu ({searchResults.residents.length})</h3>
+              <ListHeader title={`Nhân khẩu (${searchResults.residents.length})`} onExport={() => exportResidents(searchResults.residents)} />
               <table style={table}>
                 <thead>
                   <tr>
@@ -634,7 +735,7 @@ export default function ResidentsPage() {
 
           {searchResults.households.length > 0 && (
             <div style={box}>
-              <h3 style={{ marginTop: 0 }}>Hộ gia đình ({searchResults.households.length})</h3>
+              <ListHeader title={`Hộ gia đình (${searchResults.households.length})`} onExport={() => exportHouseholds(searchResults.households)} />
               <table style={table}>
                 <thead>
                   <tr>
@@ -660,7 +761,7 @@ export default function ResidentsPage() {
 
           {searchResults.apartments.length > 0 && (
             <div style={box}>
-              <h3 style={{ marginTop: 0 }}>Căn hộ ({searchResults.apartments.length})</h3>
+              <ListHeader title={`Căn hộ (${searchResults.apartments.length})`} onExport={() => exportApartments(searchResults.apartments)} />
               <table style={table}>
                 <thead>
                   <tr>
@@ -677,7 +778,7 @@ export default function ResidentsPage() {
                       <td style={td}>{a.roomCode}</td>
                       <td style={td}>{a.floorNumber}</td>
                       <td style={td}>{a.areaM2} m²</td>
-                      <td style={td}>{a.apartmentType}</td>
+                      <td style={td}>{APARTMENT_TYPE_LABELS[a.apartmentType] || a.apartmentType}</td>
                       <td style={td}>{a.ownerName || "—"}</td>
                     </tr>
                   ))}
@@ -688,8 +789,9 @@ export default function ResidentsPage() {
         </>
       )}
 
-      {statusModal && (
+      {changeModal && (
         <div
+          className="no-print"
           style={{
             position: "fixed",
             inset: 0,
@@ -699,36 +801,87 @@ export default function ResidentsPage() {
             justifyContent: "center",
             zIndex: 50,
           }}
-          onClick={() => setStatusModal(null)}
+          onClick={() => setChangeModal(null)}
         >
-          <div style={{ ...box, width: 400, maxWidth: "90%" }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0 }}>Ghi nhận biến động nhân khẩu</h3>
+          <div
+            style={{ ...box, width: 600, maxWidth: "92%", maxHeight: "90vh", overflowY: "auto" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ marginTop: 0 }}>Biến động nhân khẩu — {changeModal.resident.fullName}</h3>
             <p style={{ fontSize: 13, color: "#64748b" }}>
-              Hiện tại: <strong>{STATUS_LABELS[statusModal.currentStatus] || statusModal.currentStatus}</strong>
+              Phòng {changeModal.resident.roomCode}. Tình trạng hiện tại:{" "}
+              <strong>{STATUS_LABELS[changeModal.resident.residencyStatus] || changeModal.resident.residencyStatus}</strong>
             </p>
-            <Field label="Tình trạng mới *">
-              <select
-                style={input}
-                value={statusModal.newStatus}
-                onChange={(e) => setStatusModal({ ...statusModal, newStatus: e.target.value })}
-              >
-                {STATUS_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </Field>
+
+            <FormRow>
+              <Field label="Loại biến động *">
+                <select
+                  style={input}
+                  value={changeModal.form.changeType}
+                  onChange={(e) => setChangeModal({ ...changeModal, form: { ...changeModal.form, changeType: e.target.value } })}
+                >
+                  {Object.entries(CHANGE_TYPE_LABELS).map(([value, lbl]) => (
+                    <option key={value} value={value}>{lbl}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Từ ngày *">
+                <input
+                  style={input}
+                  type="date"
+                  value={changeModal.form.fromDate}
+                  onChange={(e) => setChangeModal({ ...changeModal, form: { ...changeModal.form, fromDate: e.target.value } })}
+                />
+              </Field>
+              <Field label="Đến ngày">
+                <input
+                  style={input}
+                  type="date"
+                  value={changeModal.form.toDate}
+                  onChange={(e) => setChangeModal({ ...changeModal, form: { ...changeModal.form, toDate: e.target.value } })}
+                />
+              </Field>
+            </FormRow>
             <Field label="Lý do / Ghi chú">
               <input
                 style={input}
-                value={statusModal.note}
-                onChange={(e) => setStatusModal({ ...statusModal, note: e.target.value })}
-                placeholder="VD: Tạm vắng từ 01/12 đến 15/12..."
+                value={changeModal.form.reason}
+                maxLength={255}
+                onChange={(e) => setChangeModal({ ...changeModal, form: { ...changeModal.form, reason: e.target.value } })}
+                placeholder="VD: Về quê chăm người thân"
               />
             </Field>
-            <div style={{ marginTop: 12 }}>
-              <button style={btnPrimary} onClick={submitStatusChange}>Lưu biến động</button>
-              <button style={btn} onClick={() => setStatusModal(null)}>Hủy</button>
+            <div style={{ marginTop: 12, marginBottom: 16 }}>
+              <button style={btnPrimary} onClick={submitChange}>Lưu biến động</button>
+              <button style={btn} onClick={() => setChangeModal(null)}>Đóng</button>
             </div>
+
+            <h4 style={{ margin: "8px 0" }}>Lịch sử biến động ({changeModal.history.length})</h4>
+            <table style={table}>
+              <thead>
+                <tr>
+                  <th style={th}>Loại</th>
+                  <th style={th}>Từ ngày</th>
+                  <th style={th}>Đến ngày</th>
+                  <th style={th}>Lý do</th>
+                  <th style={th}>Người ghi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {changeModal.history.map((c) => (
+                  <tr key={c.id}>
+                    <td style={td}>{CHANGE_TYPE_LABELS[c.changeType] || c.changeType}</td>
+                    <td style={td}>{c.fromDate}</td>
+                    <td style={td}>{c.toDate || "—"}</td>
+                    <td style={td}>{c.reason || "—"}</td>
+                    <td style={td}>{c.recordedBy || "—"}</td>
+                  </tr>
+                ))}
+                {changeModal.history.length === 0 && (
+                  <tr><td style={td} colSpan={5}>Chưa có biến động nào</td></tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

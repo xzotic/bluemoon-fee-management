@@ -6,12 +6,15 @@ import com.bluemoon.resident.entity.Household;
 import com.bluemoon.resident.repository.ApartmentRepository;
 import com.bluemoon.resident.repository.HouseholdRepository;
 import com.bluemoon.resident.repository.ResidentRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class HouseholdService {
@@ -31,18 +34,19 @@ public class HouseholdService {
 
     @Transactional(readOnly = true)
     public List<HouseholdResponse> listAll() {
-        return householdRepository.search(null).stream().map(this::toResponse).toList();
+        return toResponses(householdRepository.search(null));
     }
 
     @Transactional(readOnly = true)
     public List<HouseholdResponse> search(String keyword) {
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
-        return householdRepository.search(kw).stream().map(this::toResponse).toList();
+        return toResponses(householdRepository.search(kw));
     }
 
     @Transactional(readOnly = true)
     public HouseholdResponse getById(Long id) {
-        return toResponse(findWithApartment(id));
+        Household h = findWithApartment(id);
+        return toResponse(h, residentRepository.countByHouseholdId(id));
     }
 
     @Transactional
@@ -55,7 +59,8 @@ public class HouseholdService {
         Household h = new Household();
         h.setApartment(apartment);
         apply(h, req);
-        return toResponse(householdRepository.save(h));
+        Household saved = householdRepository.save(h);
+        return toResponse(saved, 0);
     }
 
     @Transactional
@@ -70,17 +75,24 @@ public class HouseholdService {
             h.setApartment(newApt);
         }
         apply(h, req);
-        return toResponse(householdRepository.save(h));
+        Household saved = householdRepository.save(h);
+        return toResponse(saved, residentRepository.countByHouseholdId(id));
     }
 
     @Transactional
     public void delete(Long id) {
         Household h = findWithApartment(id);
-        if (!residentRepository.findByHouseholdId(id).isEmpty()) {
+        if (residentRepository.existsByHouseholdId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Cannot delete household that still has residents. Remove residents first.");
         }
-        householdRepository.delete(h);
+        try {
+            householdRepository.delete(h);
+            householdRepository.flush(); // force the foreign-key check now so we can report it clearly
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot delete household: it is referenced by fee or payment records.");
+        }
     }
 
     private Household findWithApartment(Long id) {
@@ -94,9 +106,19 @@ public class HouseholdService {
         h.setMoveInDate(req.moveInDate());
     }
 
-    private HouseholdResponse toResponse(Household h) {
+    /** Member counts for all households with a single query instead of one query per household. */
+    private List<HouseholdResponse> toResponses(List<Household> households) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : residentRepository.countMembersPerHousehold()) {
+            counts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        }
+        return households.stream()
+                .map(h -> toResponse(h, counts.getOrDefault(h.getId(), 0L)))
+                .toList();
+    }
+
+    private HouseholdResponse toResponse(Household h, long members) {
         var apt = h.getApartment();
-        int members = residentRepository.findByHouseholdId(h.getId()).size();
         return new HouseholdResponse(
                 h.getId(),
                 apt.getId(),
@@ -106,7 +128,7 @@ public class HouseholdService {
                 h.getHeadOfHousehold(),
                 h.getPhone(),
                 h.getMoveInDate(),
-                members
+                (int) members
         );
     }
 }

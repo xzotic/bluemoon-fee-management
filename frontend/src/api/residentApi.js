@@ -21,7 +21,7 @@ export const residentApi = {
   get: (id) => api.get(`/residents/${id}`).then((r) => r.data),
   create: (payload) => api.post("/residents", payload).then((r) => r.data),
   update: (id, payload) => api.put(`/residents/${id}`, payload).then((r) => r.data),
-  changeStatus: (id, payload) =>
-    api.patch(`/residents/${id}/residency-status`, payload).then((r) => r.data),
+  changes: (id) => api.get(`/residents/${id}/changes`).then((r) => r.data),
+  addChange: (id, payload) => api.post(`/residents/${id}/changes`, payload).then((r) => r.data),
   remove: (id) => api.delete(`/residents/${id}`),
 };
