@@ -28,3 +28,6 @@ INSERT INTO fee_collections (fee_item_id, household_id, amount_due, amount_paid,
 (1, 1, 750000.00, 750000.00, 'PAID', '2026-11-10 09:30:00', 1),
 (1, 2, 855000.00, 0.00, 'UNPAID', NULL, NULL),
 (3, 1, 200000.00, 200000.00, 'PAID', '2026-11-12 14:15:00', 2);
+
+INSERT INTO residency_changes (resident_id, change_type, from_date, to_date, reason, recorded_by) VALUES
+(2, 'TAM_TRU', '2023-08-15', NULL, 'Dang ky tam tru dai han', 'admin');

@@ -23,7 +23,7 @@ MySQL 8  (database bluemoon_db)
 | Module | Backend package | URL prefix | Frontend route | Tables |
 |---|---|---|---|---|
 | Accounts | `com.bluemoon.auth` | `/api/v1/auth` | `/login`, `/register`, `/profile` | `users` |
-| Residents & apartments | `com.bluemoon.household` (suggested) | `/api/v1/apartments`, `/households`, `/residents` | `/residents` | `apartments`, `households`, `residents` |
+| Residents & apartments | `com.bluemoon.resident` | `/api/v1/apartments`, `/households`, `/residents` (+ `/residents/{id}/changes`) | `/residents` | `apartments`, `households`, `residents`, `residency_changes` |
 | Fees & collection | `com.bluemoon.fee` (suggested) | `/api/v1/fee-items`, `/collections` | `/fees` | `fee_items`, `fee_collections` |
 | Statistics | `com.bluemoon.statistics` (suggested) | `/api/v1/statistics` | `/statistics` | read-only on the tables above |
 | v2.0 extras | `com.bluemoon.extras` (suggested) | `/api/v1/vehicles`, `/utilities` | `/extras` | new: `vehicles`, utility charges |
@@ -36,6 +36,7 @@ erDiagram
     users ||--o{ fee_collections : "collected_by"
     apartments ||--o{ households : "has"
     households ||--o{ residents : "has members"
+    residents ||--o{ residency_changes : "history"
     households ||--o{ fee_collections : "owes"
     fee_items ||--o{ fee_collections : "generates"
 
@@ -74,6 +75,16 @@ erDiagram
         date date_of_birth
         varchar residency_status
         varchar note
+    }
+    residency_changes {
+        bigint id PK
+        bigint resident_id FK
+        varchar change_type
+        date from_date
+        date to_date
+        varchar reason
+        varchar recorded_by
+        timestamp created_at
     }
     fee_items {
         bigint id PK
@@ -120,3 +131,10 @@ New accounts get `BQT_MEMBER`; the seed account `admin` is `BQT_ADMIN`. Keep fee
 ## 6. Main flow
 
 Register → sign in → create a fee item → system creates a `fee_collections` row for each household → record payments → statistics read `fee_collections`.
+
+## 7. Residents module notes
+
+- **Apartment types:** `RESIDENTIAL`, `KIOT`, `PENTHOUSE` (validated). Floors 1 to 30.
+- **Residency events:** `POST /api/v1/residents/{id}/changes` records an event with dates (`TAM_TRU`, `TAM_VANG`, `TRO_VE`, `CHUYEN_DEN`, `CHUYEN_DI`, `KHAC`) and updates the resident's current status; `GET` returns the history, newest first.
+- **Errors:** every error returns JSON `{ "status": ..., "message": ... }` (see `GlobalExceptionHandler`), which the frontend displays.
+- **Export:** the residents page exports apartments, households and residents to CSV (Excel-compatible) and can print the lists.
