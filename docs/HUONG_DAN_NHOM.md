@@ -86,10 +86,10 @@ Mô tả chức năng, use case, sơ đồ lớp, sơ đồ tuần tự cho lu�
 
 ### B3. Người 3 – Khoản thu và Thu phí (v1.0)
 **Mục tiêu:** BQT tạo khoản thu, hệ thống sinh danh sách phải nộp cho từng hộ, ghi nhận việc nộp tiền.
-**Bảng đã có:** `fee_items`, `fee_collections`.
+**Bảng đã có:** `fee_items` (có `due_date`), `fee_collections` (unique theo khoản+hộ), `fee_payments`.
 **Cần làm:**
 - Tạo/sửa/xóa khoản thu (**chỉ BQT_ADMIN**, URL `/api/v1/fee-items`): phí dịch vụ và phí quản lý (bắt buộc, **số tiền = đơn giá × diện tích căn hộ**, theo tháng) và quỹ đóng góp (tự nguyện, theo đợt, hộ tự nhập số tiền).
-- Khi tạo khoản thu bắt buộc, tự sinh bản ghi `fee_collections` cho từng hộ với `amount_due` đã tính.
+- Sau khi tạo khoản thu bắt buộc, bấm “Sinh danh sách” (`POST /fee-items/{id}/generate-collections`) để sinh `fee_collections` cho từng hộ với `amount_due` đã tính; hộ đã có thì bỏ qua. Mỗi lần nộp tiền được lưu ở bảng `fee_payments` (đã làm xong, xem `com.bluemoon.fee`).
 - Thu phí theo hộ: ghi nhận số tiền đã nộp, ngày nộp, người thu (`collected_by` là user đang đăng nhập), cập nhật trạng thái.
 - Xem lịch sử nộp tiền của một hộ; tra cứu khoản thu theo tên/kỳ/loại.
 **Giao diện:** danh sách và form khoản thu; màn thu phí (chọn hộ, thấy các khoản còn nợ, nhập số tiền); lịch sử nộp.

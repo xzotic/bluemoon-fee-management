@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS fee_items (
     unit_price DECIMAL(12,2) NOT NULL DEFAULT 0,
     billing_cycle VARCHAR(30),
     description VARCHAR(255),
+    due_date DATE NULL,
     created_by BIGINT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_fee_creator FOREIGN KEY (created_by) REFERENCES users(id)
@@ -67,7 +68,33 @@ CREATE TABLE IF NOT EXISTS fee_collections (
     collected_by BIGINT,
     CONSTRAINT fk_collection_fee FOREIGN KEY (fee_item_id) REFERENCES fee_items(id),
     CONSTRAINT fk_collection_household FOREIGN KEY (household_id) REFERENCES households(id),
-    CONSTRAINT fk_collection_collector FOREIGN KEY (collected_by) REFERENCES users(id)
+    CONSTRAINT fk_collection_collector FOREIGN KEY (collected_by) REFERENCES users(id),
+    CONSTRAINT uq_collection_fee_household UNIQUE (fee_item_id, household_id)
+);
+
+-- One row per payment, so the full payment history is kept (fee_collections only keeps the running total).
+CREATE TABLE IF NOT EXISTS fee_payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    collection_id BIGINT NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    paid_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    collected_by BIGINT,
+    note VARCHAR(255),
+    CONSTRAINT fk_payment_collection FOREIGN KEY (collection_id) REFERENCES fee_collections(id) ON DELETE CASCADE,
+    CONSTRAINT fk_payment_collector FOREIGN KEY (collected_by) REFERENCES users(id)
+);
+
+-- History of residency changes (temporary stay / absence, moves). One row per event.
+CREATE TABLE IF NOT EXISTS residency_changes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    resident_id BIGINT NOT NULL,
+    change_type VARCHAR(30) NOT NULL,
+    from_date DATE NOT NULL,
+    to_date DATE NULL,
+    reason VARCHAR(255),
+    recorded_by VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_change_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
 );
 
 -- History of residency changes (temporary stay / absence, moves). One row per event.

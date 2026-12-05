@@ -31,3 +31,9 @@ INSERT INTO fee_collections (fee_item_id, household_id, amount_due, amount_paid,
 
 INSERT INTO residency_changes (resident_id, change_type, from_date, to_date, reason, recorded_by) VALUES
 (2, 'TAM_TRU', '2023-08-15', NULL, 'Dang ky tam tru dai han', 'admin');
+
+UPDATE fee_items SET due_date = '2026-11-30' WHERE id IN (1, 2);
+
+INSERT INTO fee_payments (collection_id, amount, paid_at, collected_by, note) VALUES
+(1, 750000.00, '2026-11-10 09:30:00', 1, 'Nop tien mat'),
+(3, 200000.00, '2026-11-12 14:15:00', 2, 'Dong gop quy');

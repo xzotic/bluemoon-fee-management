@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { apartmentApi, householdApi, residentApi } from "../api/residentApi";
+import { downloadCsv } from "../utils/csv";
+import { useAuth } from "../auth/AuthContext";
 
 const STATUS_LABELS = {
   THUONG_TRU: "Thường trú",
@@ -21,22 +23,6 @@ const CHANGE_TYPE_LABELS = {
 const APARTMENT_TYPE_LABELS = { RESIDENTIAL: "Nhà ở", KIOT: "Kiot", PENTHOUSE: "Penthouse" };
 
 const emptyChange = { changeType: "TAM_VANG", fromDate: "", toDate: "", reason: "" };
-
-function downloadCsv(filename, headers, rows) {
-  const esc = (v) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\r\n");
-  // The BOM makes Excel open the Vietnamese text correctly.
-  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 const exportApartments = (list) =>
   downloadCsv(
@@ -127,6 +113,8 @@ function ListHeader({ title, onExport }) {
 }
 
 export default function ResidentsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "BQT_ADMIN";
   const [tab, setTab] = useState("apartments");
   const [apartments, setApartments] = useState([]);
   const [households, setHouseholds] = useState([]);
@@ -442,6 +430,7 @@ export default function ResidentsPage() {
 
       {tab === "apartments" && (
         <>
+          {isAdmin ? (
           <div style={box}>
             <h3 style={{ marginTop: 0 }}>{editingAptId ? "Sửa căn hộ" : "Thêm căn hộ mới"}</h3>
             <form onSubmit={submitApartment}>
@@ -474,6 +463,9 @@ export default function ResidentsPage() {
               )}
             </form>
           </div>
+          ) : (
+            <div style={{ ...box, background: "#f8fafc", color: "#475569" }}>Chỉ quản trị viên (BQT_ADMIN) mới được thêm, sửa, xóa dữ liệu. Bạn chỉ có quyền xem và tra cứu.</div>
+          )}
 
           <div style={box}>
             <ListHeader title={`Danh sách căn hộ (${apartments.length})`} onExport={() => exportApartments(apartments)} />
@@ -485,7 +477,7 @@ export default function ResidentsPage() {
                   <th style={th}>Diện tích</th>
                   <th style={th}>Loại</th>
                   <th style={th}>Chủ sở hữu</th>
-                  <th style={th}>Thao tác</th>
+                  {isAdmin && <th style={th}>Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -496,10 +488,12 @@ export default function ResidentsPage() {
                     <td style={td}>{a.areaM2} m²</td>
                     <td style={td}>{APARTMENT_TYPE_LABELS[a.apartmentType] || a.apartmentType}</td>
                     <td style={td}>{a.ownerName || "—"}</td>
+{isAdmin && (
                     <td style={td}>
                       <button style={btn} onClick={() => editApartment(a)}>Sửa</button>
                       <button style={btnDanger} onClick={() => deleteApartment(a.id)}>Xóa</button>
                     </td>
+                    )}
                   </tr>
                 ))}
                 {apartments.length === 0 && (
@@ -513,6 +507,7 @@ export default function ResidentsPage() {
 
       {tab === "households" && (
         <>
+          {isAdmin ? (
           <div style={box}>
             <h3 style={{ marginTop: 0 }}>{editingHhId ? "Sửa hộ gia đình" : "Thêm hộ gia đình"}</h3>
             <form onSubmit={submitHousehold}>
@@ -543,6 +538,9 @@ export default function ResidentsPage() {
               )}
             </form>
           </div>
+          ) : (
+            <div style={{ ...box, background: "#f8fafc", color: "#475569" }}>Chỉ quản trị viên (BQT_ADMIN) mới được thêm, sửa, xóa dữ liệu. Bạn chỉ có quyền xem và tra cứu.</div>
+          )}
 
           <div style={box}>
             <ListHeader title={`Danh sách hộ gia đình (${households.length})`} onExport={() => exportHouseholds(households)} />
@@ -554,7 +552,7 @@ export default function ResidentsPage() {
                   <th style={th}>Điện thoại</th>
                   <th style={th}>Ngày vào</th>
                   <th style={th}>Số thành viên</th>
-                  <th style={th}>Thao tác</th>
+                  {isAdmin && <th style={th}>Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -565,10 +563,12 @@ export default function ResidentsPage() {
                     <td style={td}>{h.phone || "—"}</td>
                     <td style={td}>{h.moveInDate || "—"}</td>
                     <td style={td}>{h.memberCount}</td>
+{isAdmin && (
                     <td style={td}>
                       <button style={btn} onClick={() => editHousehold(h)}>Sửa</button>
                       <button style={btnDanger} onClick={() => deleteHousehold(h.id)}>Xóa</button>
                     </td>
+                    )}
                   </tr>
                 ))}
                 {households.length === 0 && (
@@ -582,6 +582,7 @@ export default function ResidentsPage() {
 
       {tab === "residents" && (
         <>
+          {isAdmin ? (
           <div style={box}>
             <h3 style={{ marginTop: 0 }}>{editingResId ? "Sửa nhân khẩu" : "Thêm nhân khẩu"}</h3>
             <form onSubmit={submitResident}>
@@ -622,6 +623,9 @@ export default function ResidentsPage() {
               )}
             </form>
           </div>
+          ) : (
+            <div style={{ ...box, background: "#f8fafc", color: "#475569" }}>Chỉ quản trị viên (BQT_ADMIN) mới được thêm, sửa, xóa dữ liệu. Bạn chỉ có quyền xem và tra cứu.</div>
+          )}
 
           <div style={box}>
             <ListHeader title={`Danh sách nhân khẩu (${residents.length})`} onExport={() => exportResidents(residents)} />
@@ -635,7 +639,7 @@ export default function ResidentsPage() {
                   <th style={th}>Ngày sinh</th>
                   <th style={th}>Tình trạng</th>
                   <th style={th}>Ghi chú</th>
-                  <th style={th}>Thao tác</th>
+                  {isAdmin && <th style={th}>Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -648,11 +652,13 @@ export default function ResidentsPage() {
                     <td style={td}>{r.dateOfBirth || "—"}</td>
                     <td style={td}>{STATUS_LABELS[r.residencyStatus] || r.residencyStatus}</td>
                     <td style={td} title={r.note}>{r.note ? (r.note.length > 30 ? r.note.slice(0, 30) + "…" : r.note) : "—"}</td>
+{isAdmin && (
                     <td style={td}>
                       <button style={btn} onClick={() => editResident(r)}>Sửa</button>
                       <button style={btn} onClick={() => openChangeModal(r)}>Biến động</button>
                       <button style={btnDanger} onClick={() => deleteResident(r.id)}>Xóa</button>
                     </td>
+                    )}
                   </tr>
                 ))}
                 {residents.length === 0 && (

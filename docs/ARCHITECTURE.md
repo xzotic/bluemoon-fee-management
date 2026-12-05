@@ -24,7 +24,7 @@ MySQL 8  (database bluemoon_db)
 |---|---|---|---|---|
 | Accounts | `com.bluemoon.auth` | `/api/v1/auth` | `/login`, `/register`, `/profile` | `users` |
 | Residents & apartments | `com.bluemoon.resident` | `/api/v1/apartments`, `/households`, `/residents` (+ `/residents/{id}/changes`) | `/residents` | `apartments`, `households`, `residents`, `residency_changes` |
-| Fees & collection | `com.bluemoon.fee` (suggested) | `/api/v1/fee-items`, `/collections` | `/fees` | `fee_items`, `fee_collections` |
+| Fees & collection | `com.bluemoon.fee` | `/api/v1/fee-items`, `/api/v1/fee-collections` | `/fees` | `fee_items`, `fee_collections`, `fee_payments` |
 | Statistics | `com.bluemoon.statistics` (suggested) | `/api/v1/statistics` | `/statistics` | read-only on the tables above |
 | v2.0 extras | `com.bluemoon.extras` (suggested) | `/api/v1/vehicles`, `/utilities` | `/extras` | new: `vehicles`, utility charges |
 
@@ -39,6 +39,8 @@ erDiagram
     residents ||--o{ residency_changes : "history"
     households ||--o{ fee_collections : "owes"
     fee_items ||--o{ fee_collections : "generates"
+    fee_collections ||--o{ fee_payments : "paid by"
+    users ||--o{ fee_payments : "collected_by"
 
     users {
         bigint id PK
@@ -94,8 +96,17 @@ erDiagram
         decimal unit_price
         varchar billing_cycle
         varchar description
+        date due_date
         bigint created_by FK
         timestamp created_at
+    }
+    fee_payments {
+        bigint id PK
+        bigint collection_id FK
+        decimal amount
+        timestamp paid_at
+        bigint collected_by FK
+        varchar note
     }
     fee_collections {
         bigint id PK
@@ -115,8 +126,9 @@ The assignment statement does not define separate roles: every Management Board 
 
 | Action | Who |
 |---|---|
-| Create, edit, delete fee items (`POST/PUT/PATCH/DELETE /api/v1/fee-items/**`) | `BQT_ADMIN` only (enforced in `SecurityConfig`, others get `403`) |
-| Everything else (view fees, record payments, residents, statistics, own profile) | any signed-in user |
+| Create, edit, delete apartments, households, residents and residency changes (`POST/PUT/PATCH/DELETE /api/v1/apartments|households|residents/**`) | `BQT_ADMIN` only |
+| Create, edit, delete fee items (`POST/PUT/PATCH/DELETE /api/v1/fee-items/**`), generate collections, delete a fee collection (`DELETE /api/v1/fee-collections/**`) | `BQT_ADMIN` only (enforced in `SecurityConfig`, others get `403`) |
+| Everything else (view fees and residents, record payments, residents, statistics, own profile) | any signed-in user |
 
 New accounts get `BQT_MEMBER`; the seed account `admin` is `BQT_ADMIN`. Keep fee-item URLs under `/api/v1/fee-items` so the rule applies. In the frontend, hide the create/edit/delete buttons when `user.role !== "BQT_ADMIN"`.
 
@@ -124,13 +136,16 @@ New accounts get `BQT_MEMBER`; the seed account `admin` is `BQT_ADMIN`. Keep fee
 
 - **Mandatory fees** (service, management): `amount_due = unit_price × apartments.area_m2`, per month (`billing_cycle` like `2026-11`).
 - **Voluntary contributions:** collected per round, the household chooses the amount.
-- **Payment status:** `UNPAID`, `PAID` (optionally `PARTIAL`).
+- **Payment status:** `UNPAID`, `PARTIAL`, `PAID`. Every payment is a row in `fee_payments`; `fee_collections.amount_paid` is their sum. Overpayment is rejected (400).
+- **One row per household per fee** (`UNIQUE(fee_item_id, household_id)`).
+- **Price limits:** service fee 2,500–16,500 VND/m²; management fee from 7,000 VND/m².
+- **Locks:** once a fee has collections, its category/type/price cannot change and it cannot be deleted (409). A collection with payments cannot be deleted (409).
 - **Residency status:** `THUONG_TRU`, `TAM_TRU`, `TAM_VANG`.
 - **v2.0 parking:** motorbike 70,000 VND and car 1,200,000 VND per vehicle per month.
 
 ## 6. Main flow
 
-Register → sign in → create a fee item → system creates a `fee_collections` row for each household → record payments → statistics read `fee_collections`.
+Register → sign in → create a fee item → press “Sinh danh sách” (`POST /fee-items/{id}/generate-collections`) to create a `fee_collections` row for each household → record payments (`POST /fee-collections/{id}/pay`) → statistics read `fee_collections` and `fee_payments`.
 
 ## 7. Residents module notes
 
