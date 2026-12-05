@@ -14,13 +14,14 @@ public interface ApartmentRepository extends JpaRepository<Apartment, Long> {
 
     @Query("""
         SELECT a FROM Apartment a
-        WHERE (:roomCode IS NULL OR LOWER(a.roomCode) LIKE LOWER(CONCAT('%', :roomCode, '%')))
+        WHERE (:keyword IS NULL OR LOWER(a.roomCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+               OR LOWER(a.ownerName) LIKE LOWER(CONCAT('%', :keyword, '%')))
           AND (:floor IS NULL OR a.floorNumber = :floor)
           AND (:type IS NULL OR a.apartmentType = :type)
         ORDER BY a.floorNumber, a.roomCode
         """)
     List<Apartment> search(
-            @Param("roomCode") String roomCode,
+            @Param("keyword") String keyword,
             @Param("floor") Integer floor,
             @Param("type") String type);
 }

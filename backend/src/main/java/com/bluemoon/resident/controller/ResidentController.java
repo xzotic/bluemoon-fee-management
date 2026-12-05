@@ -5,10 +5,10 @@ import com.bluemoon.resident.service.ResidentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/residents")
@@ -51,19 +51,20 @@ public class ResidentController {
         return ResponseEntity.ok(residentService.update(id, request));
     }
 
-    /**
-     * Ghi nhận biến động nhân khẩu (tạm trú / tạm vắng / chuyển đi ...)
-     */
-    @PatchMapping("/{id}/residency-status")
-    public ResponseEntity<ResidentResponse> changeStatus(
+    /** Residency history of one resident (temporary stay / absence, moves), newest first. */
+    @GetMapping("/{id}/changes")
+    public ResponseEntity<List<ResidencyChangeResponse>> changes(@PathVariable Long id) {
+        return ResponseEntity.ok(residentService.listChanges(id));
+    }
+
+    /** Record a residency event (biến động nhân khẩu) with dates; the current status is updated too. */
+    @PostMapping("/{id}/changes")
+    public ResponseEntity<ResidencyChangeResponse> recordChange(
             @PathVariable Long id,
-            @RequestBody Map<String, String> body) {
-        String status = body.get("residencyStatus");
-        String note = body.get("note");
-        if (status == null || status.isBlank()) {
-            return ResponseEntity.badRequest().build();
-        }
-        return ResponseEntity.ok(residentService.changeResidencyStatus(id, status, note));
+            @Valid @RequestBody ResidencyChangeRequest request,
+            Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(residentService.recordChange(id, request, authentication.getName()));
     }
 
     @DeleteMapping("/{id}")

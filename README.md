@@ -93,7 +93,7 @@ Open `http://localhost:5173` and sign in with the sample account:
 |---|---|
 | `admin` | `Admin@123` |
 
-Accounts created through the register page are regular members. Only `admin` (role `BQT_ADMIN`) can manage fee items.
+Accounts created through the register page are regular members. Only `admin` (role `BQT_ADMIN`) can create, edit or delete fee items, apartments, households and residents; members can view and search, and record fee payments.
 
 To point the frontend at a different API address, create `frontend/.env.local` with `VITE_API_BASE_URL=http://host:port/api/v1`.
 
@@ -124,6 +124,12 @@ Base URL: `http://localhost:8080/api/v1`. Protected endpoints expect the header 
 | GET | `/auth/me` | yes | Current user's profile |
 | PUT | `/auth/profile` | yes | Update profile |
 | PUT | `/auth/change-password` | yes | Change password |
+| GET/POST/PUT/DELETE | `/fee-items` | yes (write: admin) | Fee items |
+| POST | `/fee-items/{id}/generate-collections` | admin | Create amounts due for all households |
+| GET | `/fee-collections` | yes | List/filter collections (`feeItemId`, `householdId`, `status`, `keyword`) |
+| GET | `/fee-collections/history` | yes | Payment history |
+| GET | `/fee-collections/notice` | yes | Fee notice for one household |
+| POST | `/fee-collections/{id}/pay` | yes | Record a payment |
 
 Endpoints for the other modules are added under the same base URL as they are built.
 

@@ -2,8 +2,10 @@ package com.bluemoon.resident.service;
 
 import com.bluemoon.resident.dto.ResidentDtos.*;
 import com.bluemoon.resident.entity.Household;
+import com.bluemoon.resident.entity.ResidencyChange;
 import com.bluemoon.resident.entity.Resident;
 import com.bluemoon.resident.repository.HouseholdRepository;
+import com.bluemoon.resident.repository.ResidencyChangeRepository;
 import com.bluemoon.resident.repository.ResidentRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,12 +22,22 @@ public class ResidentService {
             "THUONG_TRU", "TAM_TRU", "TAM_VANG", "DA_CHUYEN_DI", "KHAC"
     );
 
+    /** Types of residency events that can be recorded in the history. */
+    private static final Set<String> ALLOWED_CHANGE_TYPES = Set.of(
+            "TAM_TRU", "TAM_VANG", "TRO_VE", "CHUYEN_DEN", "CHUYEN_DI", "KHAC"
+    );
+
     private final ResidentRepository residentRepository;
     private final HouseholdRepository householdRepository;
+    private final ResidencyChangeRepository changeRepository;
 
-    public ResidentService(ResidentRepository residentRepository, HouseholdRepository householdRepository) {
+    public ResidentService(
+            ResidentRepository residentRepository,
+            HouseholdRepository householdRepository,
+            ResidencyChangeRepository changeRepository) {
         this.residentRepository = residentRepository;
         this.householdRepository = householdRepository;
+        this.changeRepository = changeRepository;
     }
 
     @Transactional(readOnly = true)
@@ -42,11 +54,8 @@ public class ResidentService {
 
     @Transactional(readOnly = true)
     public List<ResidentResponse> listByHousehold(Long householdId) {
-        return residentRepository.findByHouseholdId(householdId).stream()
-                .map(r -> residentRepository.findByIdWithDetails(r.getId())
-                        .map(this::toResponse)
-                        .orElse(null))
-                .filter(r -> r != null)
+        return residentRepository.findByHouseholdIdWithDetails(householdId).stream()
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -58,6 +67,7 @@ public class ResidentService {
     @Transactional
     public ResidentResponse create(ResidentRequest req) {
         validateStatus(req.residencyStatus());
+        checkIdNumberUnique(req.idNumber(), null);
         Household household = householdRepository.findByIdWithApartment(req.householdId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
         Resident r = new Resident();
@@ -69,6 +79,7 @@ public class ResidentService {
     @Transactional
     public ResidentResponse update(Long id, ResidentRequest req) {
         validateStatus(req.residencyStatus());
+        checkIdNumberUnique(req.idNumber(), id);
         Resident r = findWithDetails(id);
         if (!r.getHousehold().getId().equals(req.householdId())) {
             Household newHh = householdRepository.findByIdWithApartment(req.householdId())
@@ -79,27 +90,63 @@ public class ResidentService {
         return toResponse(residentRepository.save(r));
     }
 
-    /**
-     * Record a residency change (biến động nhân khẩu): update status + note.
-     */
-    @Transactional
-    public ResidentResponse changeResidencyStatus(Long id, String newStatus, String note) {
-        validateStatus(newStatus);
-        Resident r = findWithDetails(id);
-        String oldStatus = r.getResidencyStatus();
-        r.setResidencyStatus(newStatus.trim().toUpperCase());
-        String changeNote = (note != null && !note.isBlank()) ? note.trim() : null;
-        if (changeNote != null) {
-            String existing = r.getNote() == null ? "" : r.getNote() + " | ";
-            r.setNote(existing + "Đổi từ " + oldStatus + " → " + newStatus + ": " + changeNote);
-        }
-        return toResponse(residentRepository.save(r));
-    }
-
     @Transactional
     public void delete(Long id) {
         Resident r = findWithDetails(id);
-        residentRepository.delete(r);
+        residentRepository.delete(r); // history rows are removed by ON DELETE CASCADE
+    }
+
+    // ---------- Residency history (biến động nhân khẩu) ----------
+
+    @Transactional(readOnly = true)
+    public List<ResidencyChangeResponse> listChanges(Long residentId) {
+        findWithDetails(residentId); // 404 if the resident does not exist
+        return changeRepository.findByResidentIdOrderByFromDateDescIdDesc(residentId).stream()
+                .map(this::toChangeResponse)
+                .toList();
+    }
+
+    /**
+     * Records one residency event with its dates and updates the resident's current status accordingly.
+     */
+    @Transactional
+    public ResidencyChangeResponse recordChange(Long residentId, ResidencyChangeRequest req, String username) {
+        Resident r = findWithDetails(residentId);
+
+        String type = req.changeType() == null ? "" : req.changeType().trim().toUpperCase();
+        if (!ALLOWED_CHANGE_TYPES.contains(type)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid change type. Allowed: " + ALLOWED_CHANGE_TYPES);
+        }
+        if (req.toDate() != null && req.toDate().isBefore(req.fromDate())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must not be before start date");
+        }
+
+        ResidencyChange c = new ResidencyChange();
+        c.setResident(r);
+        c.setChangeType(type);
+        c.setFromDate(req.fromDate());
+        c.setToDate(req.toDate());
+        c.setReason(req.reason() != null && !req.reason().isBlank() ? req.reason().trim() : null);
+        c.setRecordedBy(username);
+
+        String newStatus = statusAfter(type);
+        if (newStatus != null) {
+            r.setResidencyStatus(newStatus);
+            residentRepository.save(r);
+        }
+        return toChangeResponse(changeRepository.save(c));
+    }
+
+    /** The residency status a resident has after an event of the given type (null = unchanged). */
+    private String statusAfter(String changeType) {
+        return switch (changeType) {
+            case "TAM_TRU" -> "TAM_TRU";
+            case "TAM_VANG" -> "TAM_VANG";
+            case "TRO_VE", "CHUYEN_DEN" -> "THUONG_TRU";
+            case "CHUYEN_DI" -> "DA_CHUYEN_DI";
+            default -> null;
+        };
     }
 
     private Resident findWithDetails(Long id) {
@@ -111,6 +158,16 @@ public class ResidentService {
         if (status == null || !ALLOWED_STATUS.contains(status.trim().toUpperCase())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Invalid residency status. Allowed: " + ALLOWED_STATUS);
+        }
+    }
+
+    private void checkIdNumberUnique(String idNumber, Long excludeId) {
+        if (idNumber == null || idNumber.isBlank()) {
+            return;
+        }
+        if (residentRepository.countByIdNumberExcluding(idNumber.trim(), excludeId) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This ID number is already registered for another resident");
         }
     }
 
@@ -135,6 +192,19 @@ public class ResidentService {
                 r.getDateOfBirth(),
                 r.getResidencyStatus(),
                 r.getNote()
+        );
+    }
+
+    private ResidencyChangeResponse toChangeResponse(ResidencyChange c) {
+        return new ResidencyChangeResponse(
+                c.getId(),
+                c.getResident().getId(),
+                c.getChangeType(),
+                c.getFromDate(),
+                c.getToDate(),
+                c.getReason(),
+                c.getRecordedBy(),
+                c.getCreatedAt()
         );
     }
 }

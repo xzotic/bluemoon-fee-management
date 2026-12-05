@@ -89,6 +89,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
+                // Removing a household's collection is also an admin action; recording payments is open to all members.
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/fee-collections/**").hasRole("BQT_ADMIN")
+                // Residents module: everyone signed in may read, only the admin may change data
+                .requestMatchers(HttpMethod.POST, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

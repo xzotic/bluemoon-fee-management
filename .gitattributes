@@ -1,0 +1,5 @@
+# Normalise line endings so Windows, Mac and Linux checkouts behave the same
+* text=auto
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
