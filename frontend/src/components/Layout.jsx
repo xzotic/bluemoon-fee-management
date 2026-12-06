@@ -7,7 +7,7 @@ import { useAuth } from "../auth/AuthContext";
 export const MENU_ITEMS = [
   { to: "/residents", label: "Residents & Apartments" },
   { to: "/fees", label: "Fees & Collection" },
-  { to: "/statistics", label: "Statistics" },
+  { to: "/statistics", label: "Thống kê & Báo cáo" },
   { to: "/extras", label: "Parking & Utilities (v2.0)" },
   { to: "/profile", label: "Profile" },
 ];

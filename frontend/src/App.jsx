@@ -9,6 +9,7 @@ import ProfilePage from "./pages/ProfilePage";
 import ModulePlaceholder from "./pages/ModulePlaceholder";
 import ResidentsPage from "./pages/ResidentsPage";
 import FeeManagementPage from "./pages/FeeManagementPage";
+import StatisticsPage from "./pages/StatisticsPage";
 
 export default function App() {
   return (
@@ -31,7 +32,7 @@ export default function App() {
             {/* Member 2 – Residents & Apartments */}
             <Route path="/residents" element={<ResidentsPage />} />
             <Route path="/fees" element={<FeeManagementPage />} />
-            <Route path="/statistics" element={<ModulePlaceholder title="Statistics" owner="Member 4" />} />
+            <Route path="/statistics" element={<StatisticsPage />} />
             <Route path="/extras" element={<ModulePlaceholder title="Parking & Utilities (v2.0)" owner="Member 5" />} />
           </Route>
 
