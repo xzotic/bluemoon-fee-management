@@ -10,6 +10,7 @@ import ModulePlaceholder from "./pages/ModulePlaceholder";
 import ResidentsPage from "./pages/ResidentsPage";
 import FeeManagementPage from "./pages/FeeManagementPage";
 import StatisticsPage from "./pages/StatisticsPage";
+import ExtrasPage from "./pages/ExtrasPage";
 
 export default function App() {
   return (
@@ -33,7 +34,7 @@ export default function App() {
             <Route path="/residents" element={<ResidentsPage />} />
             <Route path="/fees" element={<FeeManagementPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />
-            <Route path="/extras" element={<ModulePlaceholder title="Parking & Utilities (v2.0)" owner="Member 5" />} />
+            <Route path="/extras" element={<ExtrasPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/profile" replace />} />
