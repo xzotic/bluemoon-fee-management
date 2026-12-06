@@ -293,4 +293,43 @@ class StatisticsServiceTest {
         ResponseStatusException ex2 = assertThrows(ResponseStatusException.class, () -> service.getDetails(badRange, 0, 10, "roomCode", "asc"));
         assertEquals(400, ex2.getStatusCode().value());
     }
+
+    @Test
+    void paymentDateModeReportsRealRemainingBalanceNotWindowBalance() {
+        Household h1 = household(1L, "P0501", "Nguyen Van A", "75.00");
+        FeeItem fee = feeItem(1L, "Phí dịch vụ 12/2026", "SERVICE", "MANDATORY_AREA", "2026-12", LocalDate.of(2026, 12, 31));
+        FeeCollection c1 = collection(10L, fee, h1, "750000", "750000", "PAID", LocalDateTime.of(2027, 1, 5, 10, 0));
+        FeePayment p1 = payment(1L, c1, "200000", LocalDateTime.of(2026, 12, 5, 10, 0), "Dot 1");
+        FeePayment p2 = payment(2L, c1, "550000", LocalDateTime.of(2027, 1, 5, 10, 0), "Dot 2");
+
+        when(repo.findAllFeeItems()).thenReturn(List.of(fee));
+        when(repo.findAllCollectionsWithDetails()).thenReturn(List.of(c1));
+        when(repo.findAllPaymentsWithDetails()).thenReturn(List.of(p1, p2));
+
+        StatisticsFilter dec = new StatisticsFilter(2026, 12, null, null, null, null, null, null, DateMode.PAYMENT_DATE);
+
+        OverviewResponse overview = service.getOverview(dec);
+        assertAmount("200000", overview.totalCollected());
+        assertAmount("0", overview.totalRemaining());
+
+        List<DetailReportRow> rows = service.getAllDetailRows(dec, "roomCode", "asc");
+        assertEquals(1, rows.size());
+        assertAmount("200000", rows.get(0).amountPaid());
+        assertAmount("0", rows.get(0).amountRemaining());
+        assertEquals("PAID", rows.get(0).status());
+
+        List<CategoryStatItem> categories = service.getCategoryStats(dec);
+        assertEquals(1, categories.size());
+        assertAmount("0", categories.get(0).totalRemaining());
+    }
+
+    @Test
+    void quarterBillingCycleIsNotReplacedByCreationDate() {
+        FeeItem q4 = feeItem(5L, "Quỹ vì người nghèo", "CONTRIBUTION", "VOLUNTARY", "2026-Q4", null);
+        // created_at in the helper is November 2026, but the cycle says Q4
+        assertEquals(java.time.YearMonth.of(2026, 12), StatisticsService.resolveBillingYearMonth(q4));
+
+        FeeItem noCycle = feeItem(6L, "Khác", "SERVICE", "MANDATORY_AREA", null, null);
+        assertEquals(java.time.YearMonth.of(2026, 11), StatisticsService.resolveBillingYearMonth(noCycle));
+    }
 }

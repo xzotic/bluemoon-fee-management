@@ -588,6 +588,7 @@ public class StatisticsService {
         BigDecimal totalDue = BigDecimal.ZERO;
         BigDecimal totalCollected = BigDecimal.ZERO;
         BigDecimal voluntaryCollected = BigDecimal.ZERO;
+        BigDecimal totalRemaining = BigDecimal.ZERO;
         long paymentCount = 0;
 
         Map<Long, HouseholdObligation> householdMap = new LinkedHashMap<>();
@@ -604,6 +605,7 @@ public class StatisticsService {
                 BigDecimal due = safeAmount(c.getAmountDue());
                 totalDue = totalDue.add(due);
                 totalCollected = totalCollected.add(paidInWindow);
+                totalRemaining = totalRemaining.add(due.subtract(safeAmount(c.getAmountPaid())).max(BigDecimal.ZERO));
                 householdMap.computeIfAbsent(c.getHousehold().getId(), id -> new HouseholdObligation())
                         .add(due, safeAmount(c.getAmountPaid()));
             } else {
@@ -614,7 +616,6 @@ public class StatisticsService {
             }
         }
 
-        BigDecimal totalRemaining = totalDue.subtract(totalCollected).max(BigDecimal.ZERO);
         HouseholdCounts counts = countHouseholdStatuses(householdMap.values());
 
         return new OverviewResponse(
@@ -754,11 +755,13 @@ public class StatisticsService {
             }
 
             BigDecimal due = BigDecimal.ZERO;
+            BigDecimal remainingActual = BigDecimal.ZERO;
             Map<Long, HouseholdObligation> householdMap = new LinkedHashMap<>();
             if (mandatory) {
                 for (FeeCollection c : distinctCols.values()) {
                     BigDecimal d = safeAmount(c.getAmountDue());
                     due = due.add(d);
+                    remainingActual = remainingActual.add(d.subtract(safeAmount(c.getAmountPaid())).max(BigDecimal.ZERO));
                     householdMap.computeIfAbsent(c.getHousehold().getId(), id -> new HouseholdObligation())
                             .add(d, safeAmount(c.getAmountPaid()));
                 }
@@ -774,7 +777,7 @@ public class StatisticsService {
                     distinctCols.size(),
                     mandatory ? due : null,
                     collected,
-                    mandatory ? due.subtract(collected).max(BigDecimal.ZERO) : null,
+                    mandatory ? remainingActual : null,
                     mandatory ? rate(collected, due) : 0.0,
                     participatingHouseholds.size(),
                     counts.completed,
@@ -923,7 +926,8 @@ public class StatisticsService {
 
         BigDecimal due = mandatory ? safeAmount(c.getAmountDue()) : null;
         BigDecimal paid = safeAmount(paidAmount);
-        BigDecimal remaining = mandatory ? due.subtract(paid).max(BigDecimal.ZERO) : BigDecimal.ZERO;
+        // Remaining is the real outstanding balance of the collection, even when 'paid' only covers a date window.
+        BigDecimal remaining = mandatory ? due.subtract(safeAmount(c.getAmountPaid())).max(BigDecimal.ZERO) : BigDecimal.ZERO;
 
         String periodLabel = blankToNull(f.getBillingCycle());
         if (periodLabel == null && f.getDueDate() != null) {
@@ -997,20 +1001,19 @@ public class StatisticsService {
                     return YearMonth.of(y, m);
                 }
             }
-        }
-        if (item.getDueDate() != null) {
-            return YearMonth.from(item.getDueDate());
-        }
-        if (item.getCreatedAt() != null) {
-            return YearMonth.from(item.getCreatedAt());
-        }
-        if (cycle != null) {
+            // A quarter such as "2026-Q4" must win over the creation date (it is set on every row).
             Matcher qMatcher = YEAR_QUARTER_PATTERN.matcher(cycle);
             if (qMatcher.matches()) {
                 int y = Integer.parseInt(qMatcher.group(1));
                 int q = Integer.parseInt(qMatcher.group(2));
                 return YearMonth.of(y, q * 3);
             }
+        }
+        if (item.getDueDate() != null) {
+            return YearMonth.from(item.getDueDate());
+        }
+        if (item.getCreatedAt() != null) {
+            return YearMonth.from(item.getCreatedAt());
         }
         return null;
     }

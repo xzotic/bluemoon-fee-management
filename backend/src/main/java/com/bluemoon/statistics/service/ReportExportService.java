@@ -375,6 +375,10 @@ public class ReportExportService {
 
     private static String escapeCsv(String v) {
         if (v == null) return "";
+        // Stop Excel from running cell text such as =CMD(...) as a formula
+        if (v.matches("(?s)^[=+@\\t\\r].*") || v.matches("(?s)^-(?!\\d).*")) {
+            v = "'" + v;
+        }
         if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {
             return "\"" + v.replace("\"", "\"\"") + "\"";
         }
