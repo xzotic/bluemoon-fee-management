@@ -96,3 +96,13 @@ CREATE TABLE IF NOT EXISTS residency_changes (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_change_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
 );
+
+-- v2.0: vehicles registered by households. Parking fee of a household = sum of its vehicles' monthly prices.
+CREATE TABLE IF NOT EXISTS vehicles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    household_id BIGINT NOT NULL,
+    vehicle_type VARCHAR(20) NOT NULL,
+    license_plate VARCHAR(20) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_vehicle_household FOREIGN KEY (household_id) REFERENCES households(id)
+);
