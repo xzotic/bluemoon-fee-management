@@ -1,112 +1,117 @@
-import React from 'react';
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { authApi } from "../api/authApi";
 import { useAuth } from "../auth/AuthContext";
+import { useToast } from "../ui/feedback";
+import { PageHeader } from "../ui/components";
+import { box, btnPrimary, input, label } from "../ui/theme";
+
+const ROLE_LABELS = { BQT_ADMIN: "Quản trị viên" };
+
+function Field({ id, text, hint, children }) {
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <label htmlFor={id} style={label}>{text}</label>
+      {children}
+      {hint && <div style={{ marginTop: 4, fontSize: 12.5, color: "#64748b" }}>{hint}</div>}
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
+  const toast = useToast();
   const [profile, setProfile] = useState({ fullName: "", email: "", phone: "" });
-  const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "" });
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [passwords, setPasswords] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  const [saving, setSaving] = useState(false);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => {
     if (user) {
-      setProfile({
-        fullName: user.fullName || "",
-        email: user.email || "",
-        phone: user.phone || "",
-      });
+      setProfile({ fullName: user.fullName || "", email: user.email || "", phone: user.phone || "" });
     }
   }, [user]);
 
   const handleProfileSave = async (e) => {
     e.preventDefault();
-    setMessage("");
-    setError("");
+    setSaving(true);
     try {
       const updated = await authApi.updateProfile(profile);
       setUser(updated);
-      setMessage("Profile updated.");
+      toast.success("Đã cập nhật hồ sơ");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to update profile");
+      toast.error(err.response?.data?.message || "Không cập nhật được hồ sơ");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handlePasswordChange = async (e) => {
     e.preventDefault();
-    setMessage("");
-    setError("");
+    if (passwords.newPassword !== passwords.confirm) {
+      toast.error("Mật khẩu nhập lại không khớp");
+      return;
+    }
+    setChanging(true);
     try {
-      await authApi.changePassword(passwords);
-      setPasswords({ currentPassword: "", newPassword: "" });
-      setMessage("Password changed.");
+      await authApi.changePassword({ currentPassword: passwords.currentPassword, newPassword: passwords.newPassword });
+      setPasswords({ currentPassword: "", newPassword: "", confirm: "" });
+      toast.success("Đã đổi mật khẩu");
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to change password");
+      toast.error(err.response?.data?.message || "Không đổi được mật khẩu");
+    } finally {
+      setChanging(false);
     }
   };
 
+  const name = user?.fullName || user?.username || "";
+  const set = (key) => (e) => setProfile({ ...profile, [key]: e.target.value });
+
   return (
-    <div style={{ maxWidth: 480 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2>Account & Profile ({user?.username})</h2>
+    <div style={{ maxWidth: 1000 }}>
+      <PageHeader title="Hồ sơ cá nhân" subtitle="Cập nhật thông tin liên hệ và mật khẩu đăng nhập của bạn." />
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16, alignItems: "start" }}>
+        <form style={box} onSubmit={handleProfileSave}>
+          <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
+            <span className="avatar" style={{ width: 52, height: 52, fontSize: 20 }}>{name.charAt(0).toUpperCase()}</span>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 16 }}>{name}</div>
+              <div style={{ fontSize: 13, color: "#64748b" }}>
+                @{user?.username} · {ROLE_LABELS[user?.role] || user?.role}
+              </div>
+            </div>
+          </div>
+
+          <h3 style={{ marginTop: 0 }}>Thông tin cá nhân</h3>
+          <Field id="fullName" text="Họ và tên">
+            <input id="fullName" style={input} required value={profile.fullName} onChange={set("fullName")} />
+          </Field>
+          <Field id="email" text="Email">
+            <input id="email" style={input} type="email" value={profile.email} onChange={set("email")} />
+          </Field>
+          <Field id="phone" text="Số điện thoại">
+            <input id="phone" style={input} value={profile.phone} onChange={set("phone")} />
+          </Field>
+          <button type="submit" style={btnPrimary} disabled={saving}>{saving ? "Đang lưu..." : "Lưu thay đổi"}</button>
+        </form>
+
+        <form style={box} onSubmit={handlePasswordChange}>
+          <h3 style={{ marginTop: 0 }}>Đổi mật khẩu</h3>
+          <Field id="currentPassword" text="Mật khẩu hiện tại">
+            <input id="currentPassword" style={input} type="password" autoComplete="current-password" required
+              value={passwords.currentPassword} onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })} />
+          </Field>
+          <Field id="newPassword" text="Mật khẩu mới" hint="Ít nhất 6 ký tự.">
+            <input id="newPassword" style={input} type="password" autoComplete="new-password" minLength={6} required
+              value={passwords.newPassword} onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })} />
+          </Field>
+          <Field id="confirmPassword" text="Nhập lại mật khẩu mới">
+            <input id="confirmPassword" style={input} type="password" autoComplete="new-password" minLength={6} required
+              value={passwords.confirm} onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })} />
+          </Field>
+          <button type="submit" style={btnPrimary} disabled={changing}>{changing ? "Đang đổi..." : "Đổi mật khẩu"}</button>
+        </form>
       </div>
-      {message && <p style={{ color: "green" }}>{message}</p>}
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
-
-      <form onSubmit={handleProfileSave}>
-        <h3>Personal Info</h3>
-        <div>
-          <label>Full Name</label>
-          <input
-            type="text"
-            value={profile.fullName}
-            onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label>Email</label>
-          <input
-            type="email"
-            value={profile.email}
-            onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-          />
-        </div>
-        <div>
-          <label>Phone</label>
-          <input
-            type="text"
-            value={profile.phone}
-            onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-          />
-        </div>
-        <button type="submit">Save Profile</button>
-      </form>
-
-      <form onSubmit={handlePasswordChange} style={{ marginTop: 24 }}>
-        <h3>Change Password</h3>
-        <div>
-          <label>Current Password</label>
-          <input
-            type="password"
-            value={passwords.currentPassword}
-            onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label>New Password</label>
-          <input
-            type="password"
-            value={passwords.newPassword}
-            onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
-            minLength={6}
-            required
-          />
-        </div>
-        <button type="submit">Update Password</button>
-      </form>
     </div>
   );
 }

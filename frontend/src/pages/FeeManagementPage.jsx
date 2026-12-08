@@ -3,13 +3,25 @@ import { collectionApi, feeItemApi } from "../api/feeApi";
 import { householdApi } from "../api/residentApi";
 import { useAuth } from "../auth/AuthContext";
 import { downloadCsv } from "../utils/csv";
+import { box, btn, btnPrimary, btnDanger, input, label, table, th, td } from "../ui/theme";
+import { useConfirm, useToast } from "../ui/feedback";
+import { PageHeader, Pagination, Tabs, usePagination } from "../ui/components";
 
 const CATEGORY_LABELS = {
   SERVICE: "Phí dịch vụ",
   MANAGEMENT: "Phí quản lý",
   CONTRIBUTION: "Quỹ đóng góp",
+  PARKING: "Gửi xe",
+  ELECTRICITY: "Tiền điện",
+  WATER: "Tiền nước",
+  INTERNET: "Internet",
 };
-const BILLING_LABELS = { MANDATORY_AREA: "Bắt buộc (theo m²)", VOLUNTARY: "Tự nguyện" };
+const BILLING_LABELS = {
+  MANDATORY_AREA: "Bắt buộc (theo m²)",
+  VOLUNTARY: "Tự nguyện",
+  PER_VEHICLE: "Theo số xe",
+  MANUAL: "BQT nhập tay",
+};
 const STATUS_LABELS = { UNPAID: "Chưa nộp", PARTIAL: "Nộp một phần", PAID: "Đã nộp" };
 const STATUS_COLORS = { UNPAID: "#b91c1c", PARTIAL: "#b45309", PAID: "#15803d" };
 
@@ -26,28 +38,6 @@ const emptyItem = {
 };
 const emptyAssign = { feeItemId: "", householdId: "", amountDue: "", payNow: false };
 
-const box = { border: "1px solid #e2e8f0", borderRadius: 8, padding: 16, marginBottom: 16, background: "#fff" };
-const btn = {
-  padding: "6px 12px",
-  borderRadius: 6,
-  border: "1px solid #cbd5e1",
-  background: "#f8fafc",
-  cursor: "pointer",
-  marginRight: 6,
-};
-const btnPrimary = { ...btn, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" };
-const btnDanger = { ...btn, background: "#dc2626", color: "#fff", borderColor: "#dc2626" };
-const input = {
-  padding: "6px 10px",
-  border: "1px solid #cbd5e1",
-  borderRadius: 6,
-  width: "100%",
-  boxSizing: "border-box",
-};
-const label = { display: "block", fontSize: 13, color: "#475569", marginBottom: 4 };
-const table = { width: "100%", borderCollapse: "collapse", fontSize: 14 };
-const th = { textAlign: "left", padding: "8px 10px", borderBottom: "2px solid #e2e8f0", background: "#f8fafc" };
-const td = { padding: "8px 10px", borderBottom: "1px solid #f1f5f9" };
 const right = { textAlign: "right" };
 
 function FormRow({ children }) {
@@ -84,6 +74,8 @@ function StatusBadge({ status }) {
 }
 
 export default function FeeManagementPage() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const isAdmin = user?.role === "BQT_ADMIN";
 
@@ -112,12 +104,10 @@ export default function FeeManagementPage() {
 
   const showError = (e) => {
     const msg = e?.response?.data?.message || e?.response?.data?.error || e.message || "Có lỗi xảy ra";
-    setError(typeof msg === "string" ? msg : JSON.stringify(msg));
-    setTimeout(() => setError(""), 6000);
+    toast.error(typeof msg === "string" ? msg : JSON.stringify(msg));
   };
   const showMsg = (m) => {
-    setMessage(m);
-    setTimeout(() => setMessage(""), 4000);
+    toast.success(m);
   };
 
   const loadItems = useCallback(async (keyword) => {
@@ -185,6 +175,9 @@ export default function FeeManagementPage() {
   }, [tab]);
 
   // ---------- Fee items ----------
+  // Parking, electricity, water and internet fees are created and edited on the "Dịch vụ" pages (v2.0).
+  const FEE_FORM_CATEGORIES = ["SERVICE", "MANAGEMENT", "CONTRIBUTION"];
+  const isManagedElsewhere = (f) => !FEE_FORM_CATEGORIES.includes(f.category);
   const billingTypeOf = (category) => (category === "CONTRIBUTION" ? "VOLUNTARY" : "MANDATORY_AREA");
 
   const submitItem = async (e) => {
@@ -228,7 +221,7 @@ export default function FeeManagementPage() {
   };
 
   const deleteItem = async (f) => {
-    if (!window.confirm(`Xóa khoản thu “${f.name}”?`)) return;
+    if (!await confirm({ title: "Xóa khoản thu", message: `Bạn có chắc muốn xóa khoản thu “${f.name}”?`, danger: true })) return;
     try {
       await feeItemApi.remove(f.id);
       showMsg("Đã xóa khoản thu");
@@ -239,7 +232,7 @@ export default function FeeManagementPage() {
   };
 
   const generate = async (f) => {
-    if (!window.confirm(`Tạo số tiền phải nộp của “${f.name}” cho tất cả các hộ?`)) return;
+    if (!await confirm({ title: "Tạo số tiền phải nộp", message: `Tạo số tiền phải nộp của “${f.name}” cho tất cả các hộ?`, confirmLabel: "Tạo" })) return;
     try {
       const r = await feeItemApi.generate(f.id);
       showMsg(`Đã tạo ${r.created} hộ, bỏ qua ${r.skippedExisting} hộ đã có (tổng ${r.totalHouseholds} hộ).`);
@@ -301,7 +294,7 @@ export default function FeeManagementPage() {
   };
 
   const deleteCollection = async (c) => {
-    if (!window.confirm(`Xóa khoản “${c.feeItemName}” của hộ ${c.roomCode}?`)) return;
+    if (!await confirm({ title: "Xóa khoản thu của hộ", message: `Bạn có chắc muốn xóa khoản “${c.feeItemName}” của hộ ${c.roomCode}?`, danger: true })) return;
     try {
       await collectionApi.remove(c.id);
       showMsg("Đã xóa");
@@ -362,32 +355,18 @@ export default function FeeManagementPage() {
     <option key={h.id} value={h.id}>{h.roomCode} — {h.headOfHousehold}</option>
   ));
 
+  const itemPager = usePagination(feeItems);
+  const colPager = usePagination(collections);
+  const histPager = usePagination(history);
   return (
     <div>
       <style>{`@media print { aside, header, .no-print, button, select, input { display: none !important; } }`}</style>
-      <h1 style={{ marginTop: 0 }}>Khoản thu & Thu phí</h1>
+      <PageHeader title="Khoản thu & Thu phí" subtitle="Tạo khoản thu, ghi nhận thanh toán và theo dõi lịch sử nộp tiền của từng hộ." />
 
-      {error && <div style={{ ...box, background: "#fef2f2", borderColor: "#fecaca", color: "#b91c1c" }}>{error}</div>}
-      {message && <div style={{ ...box, background: "#f0fdf4", borderColor: "#bbf7d0", color: "#15803d" }}>{message}</div>}
 
-      <div className="no-print" style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              ...btn,
-              background: tab === t.id ? "#1d4ed8" : "#f8fafc",
-              color: tab === t.id ? "#fff" : "#0f172a",
-              borderColor: tab === t.id ? "#1d4ed8" : "#cbd5e1",
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {loading && <p>Đang tải...</p>}
+      {loading && <div className="loading-note"><span className="spinner" aria-hidden="true" />Đang tải...</div>}
 
       {/* ---------------- Fee items ---------------- */}
       {tab === "items" && (
@@ -406,7 +385,7 @@ export default function FeeManagementPage() {
                     <select style={input} value={itemForm.category}
                       disabled={Boolean(editingItem && editingItem.collectionCount > 0)}
                       onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })}>
-                      {Object.entries(CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      {Object.entries(CATEGORY_LABELS).filter(([v]) => FEE_FORM_CATEGORIES.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </Field>
                   <Field label={itemForm.category === "CONTRIBUTION" ? "Số tiền gợi ý (đ), 0 = tự nguyện" : "Đơn giá (đ/m²/tháng) *"}>
@@ -470,27 +449,37 @@ export default function FeeManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {feeItems.map((f) => (
+                {itemPager.items.map((f) => (
                   <tr key={f.id}>
                     <td style={td}>{f.name}</td>
                     <td style={td}>{CATEGORY_LABELS[f.category] || f.category}</td>
                     <td style={td}>{BILLING_LABELS[f.billingType] || f.billingType}</td>
                     <td style={{ ...td, ...right }}>
-                      {f.billingType === "VOLUNTARY"
-                        ? Number(f.unitPrice) > 0 ? money(f.unitPrice) : "Tự nguyện"
-                        : `${money(f.unitPrice)}/m²`}
+                      {f.billingType === "PER_VEHICLE"
+                        ? <>Xe máy {money(70000)}<br />Ô tô {money(1200000)}</>
+                        : f.billingType === "MANUAL"
+                        ? "Nhập tay theo hộ"
+                        : f.billingType === "VOLUNTARY"
+                          ? Number(f.unitPrice) > 0 ? money(f.unitPrice) : "Tự nguyện"
+                          : `${money(f.unitPrice)}/m²`}
                     </td>
                     <td style={td}>{f.billingCycle || "—"}</td>
-                    <td style={td}>{f.dueDate || "—"}</td>
+                    <td style={td}>{f.dueDate || <span style={{ color: "#94a3b8" }}>Chưa đặt hạn</span>}</td>
                     <td style={{ ...td, ...right }}>{f.collectionCount}</td>
                     <td style={td}>{f.createdByName || "—"}</td>
                     {isAdmin && (
                       <td style={td} className="no-print">
-                        <button style={btn} onClick={() => editItem(f)}>Sửa</button>
-                        {f.billingType === "MANDATORY_AREA" && (
-                          <button style={btnPrimary} onClick={() => generate(f)}>Sinh danh sách</button>
+                        {isManagedElsewhere(f) ? (
+                          <span style={{ color: "#64748b", fontSize: 13 }}>Quản lý ở mục Dịch vụ</span>
+                        ) : (
+                          <>
+                            <button style={btn} onClick={() => editItem(f)}>Sửa</button>
+                            {f.billingType === "MANDATORY_AREA" && (
+                              <button style={btnPrimary} onClick={() => generate(f)}>Sinh danh sách</button>
+                            )}
+                            <button style={btnDanger} onClick={() => deleteItem(f)}>Xóa</button>
+                          </>
                         )}
-                        <button style={btnDanger} onClick={() => deleteItem(f)}>Xóa</button>
                       </td>
                     )}
                   </tr>
@@ -498,6 +487,7 @@ export default function FeeManagementPage() {
                 {feeItems.length === 0 && <tr><td style={td} colSpan={isAdmin ? 9 : 8}>Chưa có khoản thu</td></tr>}
               </tbody>
             </table>
+            <Pagination pager={itemPager} />
           </div>
         </>
       )}
@@ -516,7 +506,7 @@ export default function FeeManagementPage() {
                   <select style={input} required value={assignForm.feeItemId}
                     onChange={(e) => setAssignForm({ ...assignForm, feeItemId: e.target.value })}>
                     <option value="">— Chọn khoản thu —</option>
-                    {feeItems.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    {feeItems.filter((f) => !isManagedElsewhere(f)).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                   </select>
                 </Field>
                 <Field label="Hộ *">
@@ -579,7 +569,7 @@ export default function FeeManagementPage() {
                 </tr>
               </thead>
               <tbody>
-                {collections.map((c) => (
+                {colPager.items.map((c) => (
                   <tr key={c.id}>
                     <td style={td}>{c.feeItemName}</td>
                     <td style={td}>{c.roomCode}</td>
@@ -605,6 +595,7 @@ export default function FeeManagementPage() {
                 {collections.length === 0 && <tr><td style={td} colSpan={8}>Chưa có dữ liệu</td></tr>}
               </tbody>
             </table>
+            <Pagination pager={colPager} />
           </div>
         </>
       )}
@@ -640,7 +631,7 @@ export default function FeeManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {history.map((p) => (
+              {histPager.items.map((p) => (
                 <tr key={p.id}>
                   <td style={td}>{dateTime(p.paidAt)}</td>
                   <td style={td}>{p.feeItemName}</td>
@@ -654,6 +645,7 @@ export default function FeeManagementPage() {
               {history.length === 0 && <tr><td style={td} colSpan={7}>Chưa có lần nộp nào</td></tr>}
             </tbody>
           </table>
+          <Pagination pager={histPager} />
         </div>
       )}
 

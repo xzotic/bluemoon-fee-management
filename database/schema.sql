@@ -96,3 +96,46 @@ CREATE TABLE IF NOT EXISTS residency_changes (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_change_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
 );
+
+-- v2.0: vehicles registered by households. Parking fee of a household = sum of its vehicles' monthly prices.
+CREATE TABLE IF NOT EXISTS vehicles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    household_id BIGINT NOT NULL,
+    vehicle_type VARCHAR(20) NOT NULL,
+    license_plate VARCHAR(20) NOT NULL UNIQUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_vehicle_household FOREIGN KEY (household_id) REFERENCES households(id)
+);
+
+-- v2.0: electricity / water billed from meter readings with progressive (bac thang) prices.
+CREATE TABLE IF NOT EXISTS utility_settings (
+    utility_type VARCHAR(30) PRIMARY KEY,
+    unit VARCHAR(10) NOT NULL,
+    vat_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+    env_fee_percent DECIMAL(5,2) NOT NULL DEFAULT 0,
+    note VARCHAR(255) NULL
+);
+
+CREATE TABLE IF NOT EXISTS utility_tariffs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    utility_type VARCHAR(30) NOT NULL,
+    tier_no INT NOT NULL,
+    from_qty DECIMAL(12,2) NOT NULL,
+    to_qty DECIMAL(12,2) NULL,
+    unit_price DECIMAL(12,2) NOT NULL,
+    UNIQUE KEY uq_tariff_tier (utility_type, tier_no)
+);
+
+CREATE TABLE IF NOT EXISTS meter_readings (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    household_id BIGINT NOT NULL,
+    utility_type VARCHAR(30) NOT NULL,
+    billing_cycle VARCHAR(7) NOT NULL,
+    previous_index DECIMAL(12,2) NOT NULL,
+    current_index DECIMAL(12,2) NOT NULL,
+    consumption DECIMAL(12,2) NOT NULL,
+    amount DECIMAL(15,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_meter_household FOREIGN KEY (household_id) REFERENCES households(id),
+    UNIQUE KEY uq_meter (household_id, utility_type, billing_cycle)
+);

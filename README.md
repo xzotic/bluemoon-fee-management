@@ -13,9 +13,9 @@ Built as a course project for *Introduction to Software Engineering*.
 - **Fee collection:** record payments per household and view payment history.
 - **Search and statistics:** look up households, residents and payments, and see summaries of collected and outstanding amounts.
 
-**Planned for version 2.0**
+**Version 2.0**
 - Parking fees per registered vehicle (motorbike 70,000 VND, car 1,200,000 VND per month).
-- Electricity, water and internet fees collected on behalf of the providers.
+- Electricity and water billed from meter readings with progressive tiers, and internet fees, collected on behalf of the providers. The water price list in the sample data is only an example: replace it with your supplier's tariff.
 
 ## Tech stack
 
@@ -130,6 +130,11 @@ Base URL: `http://localhost:8080/api/v1`. Protected endpoints expect the header 
 | GET | `/fee-collections/history` | yes | Payment history |
 | GET | `/fee-collections/notice` | yes | Fee notice for one household |
 | POST | `/fee-collections/{id}/pay` | yes | Record a payment |
+| GET | `/statistics/overview`, `/monthly`, `/by-category`, `/voluntary-campaigns`, `/details` | yes | Statistics (see `docs/STATISTICS_MODULE.md`) |
+| GET | `/statistics/export/excel`, `/statistics/export/csv` | yes | Download the report |
+| GET/POST/PUT/DELETE | `/vehicles` | yes (write: admin) | Registered vehicles |
+| POST | `/vehicles/parking-fees/generate` | admin | Create the month's parking fee |
+| GET/PUT/DELETE | `/utilities/bills`, `/utilities/meter-readings` | yes (write: admin) | Electricity, water, internet (see `docs/EXTRAS_MODULE.md`) |
 
 Endpoints for the other modules are added under the same base URL as they are built.
 

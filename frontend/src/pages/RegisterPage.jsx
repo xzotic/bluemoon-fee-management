@@ -2,6 +2,7 @@ import React from 'react';
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import AuthShell from "../components/AuthShell";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -16,6 +17,8 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+
   const onSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -24,68 +27,36 @@ export default function RegisterPage() {
       await register(form);
       navigate("/profile");
     } catch (err) {
-      setError(err.response?.data?.message || "Registration failed");
+      setError(err.response?.data?.message || "Đăng ký không thành công");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: 400, margin: "40px auto" }}>
-      <h2>Register Account</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+    <AuthShell>
+      <h2>Tạo tài khoản</h2>
+      <p className="auth-lead">Tài khoản mới có quyền xem, chưa được chỉnh sửa dữ liệu.</p>
+      {error && <div className="auth-error" role="alert">{error}</div>}
       <form onSubmit={onSubmit}>
-        <div>
-          <label>Full Name</label>
-          <input
-            type="text"
-            value={form.fullName}
-            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label>Username</label>
-          <input
-            type="text"
-            value={form.username}
-            onChange={(e) => setForm({ ...form, username: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label>Email</label>
-          <input
-            type="email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-        </div>
-        <div>
-          <label>Phone</label>
-          <input
-            type="text"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-        </div>
-        <div>
-          <label>Password (min 6 chars)</label>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            minLength={6}
-            required
-          />
-        </div>
+        <label htmlFor="fullName">Họ và tên</label>
+        <input id="fullName" type="text" value={form.fullName} onChange={set("fullName")} required />
+        <label htmlFor="username">Tên đăng nhập</label>
+        <input id="username" type="text" autoComplete="username" value={form.username} onChange={set("username")} required />
+        <label htmlFor="email">Email</label>
+        <input id="email" type="email" value={form.email} onChange={set("email")} />
+        <label htmlFor="phone">Số điện thoại</label>
+        <input id="phone" type="text" value={form.phone} onChange={set("phone")} />
+        <label htmlFor="password">Mật khẩu (ít nhất 6 ký tự)</label>
+        <input id="password" type="password" autoComplete="new-password" value={form.password}
+          onChange={set("password")} minLength={6} required />
         <button type="submit" disabled={submitting}>
-          {submitting ? "Creating..." : "Register"}
+          {submitting ? "Đang tạo..." : "Đăng ký"}
         </button>
       </form>
-      <p>
-        Already have an account? <Link to="/login">Login</Link>
+      <p className="auth-alt">
+        Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

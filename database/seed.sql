@@ -37,3 +37,41 @@ UPDATE fee_items SET due_date = '2026-11-30' WHERE id IN (1, 2);
 INSERT INTO fee_payments (collection_id, amount, paid_at, collected_by, note) VALUES
 (1, 750000.00, '2026-11-10 09:30:00', 1, 'Nop tien mat'),
 (3, 200000.00, '2026-11-12 14:15:00', 2, 'Dong gop quy');
+
+-- v2.0 sample data: vehicles, one parking fee and one electricity fee for 2026-11.
+-- (Assumes a fresh database: fee_items ids 4-5 and fee_collections ids 4-6 follow the rows above.)
+INSERT INTO vehicles (household_id, vehicle_type, license_plate) VALUES
+(1, 'MOTORBIKE', '29A1-123.45'),
+(1, 'MOTORBIKE', '29B2-678.90'),
+(1, 'CAR', '30K-111.22'),
+(2, 'MOTORBIKE', '30E1-555.66');
+
+INSERT INTO fee_items (name, category, billing_type, unit_price, billing_cycle, description, due_date, created_by) VALUES
+('Phi gui xe thang 11/2026', 'PARKING', 'PER_VEHICLE', 0.00, '2026-11', 'Xe may 70.000d/xe, o to 1.200.000d/xe moi thang', '2026-11-30', 1),
+('Tien dien thang 11/2026', 'ELECTRICITY', 'MANUAL', 0.00, '2026-11', 'BQT thu ho theo thong bao cua nha cung cap', '2026-11-30', 1);
+
+INSERT INTO fee_collections (fee_item_id, household_id, amount_due, amount_paid, status, paid_at, collected_by) VALUES
+(4, 1, 1340000.00, 0.00, 'UNPAID', NULL, NULL),
+(4, 2, 70000.00, 0.00, 'UNPAID', NULL, NULL),
+(5, 1, 520000.00, 520000.00, 'PAID', '2026-11-15 10:00:00', 2);
+
+INSERT INTO fee_payments (collection_id, amount, paid_at, collected_by, note) VALUES
+(6, 520000.00, '2026-11-15 10:00:00', 2, 'Nop tien dien');
+
+-- Price lists. A tier covers the quantities in (from_qty, to_qty]; NULL means "and above".
+-- Electricity: Quyet dinh 2892/QD-BCT, 5 bac, hieu luc tu 01/11/2026, chua gom VAT. VAT 8% den het 31/12/2026.
+-- Water: SAMPLE prices only. Replace them with the tariff of your water supplier.
+INSERT INTO utility_settings (utility_type, unit, vat_percent, env_fee_percent, note) VALUES
+('ELECTRICITY', 'kWh', 8.00, 0.00, 'Quyet dinh 2892/QD-BCT, hieu luc tu 01/11/2026. VAT 8% den het 31/12/2026, can cap nhat khi thue doi.'),
+('WATER', 'm3', 5.00, 10.00, 'Bieu gia MAU. Hay cap nhat theo thong bao cua don vi cap nuoc. VAT 5%, phi bao ve moi truong 10%.');
+
+INSERT INTO utility_tariffs (utility_type, tier_no, from_qty, to_qty, unit_price) VALUES
+('ELECTRICITY', 1, 0, 100, 1901),
+('ELECTRICITY', 2, 100, 200, 2289),
+('ELECTRICITY', 3, 200, 400, 2894),
+('ELECTRICITY', 4, 400, 700, 3456),
+('ELECTRICITY', 5, 700, NULL, 3844),
+('WATER', 1, 0, 10, 8500),
+('WATER', 2, 10, 20, 9900),
+('WATER', 3, 20, 30, 16000),
+('WATER', 4, 30, NULL, 27000);

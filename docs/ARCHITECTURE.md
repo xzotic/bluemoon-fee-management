@@ -25,8 +25,8 @@ MySQL 8  (database bluemoon_db)
 | Accounts | `com.bluemoon.auth` | `/api/v1/auth` | `/login`, `/register`, `/profile` | `users` |
 | Residents & apartments | `com.bluemoon.resident` | `/api/v1/apartments`, `/households`, `/residents` (+ `/residents/{id}/changes`) | `/residents` | `apartments`, `households`, `residents`, `residency_changes` |
 | Fees & collection | `com.bluemoon.fee` | `/api/v1/fee-items`, `/api/v1/fee-collections` | `/fees` | `fee_items`, `fee_collections`, `fee_payments` |
-| Statistics | `com.bluemoon.statistics` (suggested) | `/api/v1/statistics` | `/statistics` | read-only on the tables above |
-| v2.0 extras | `com.bluemoon.extras` (suggested) | `/api/v1/vehicles`, `/utilities` | `/extras` | new: `vehicles`, utility charges |
+| Statistics | `com.bluemoon.statistics` | `/api/v1/statistics` | `/statistics` | read-only on the fee tables (see `docs/STATISTICS_MODULE.md`) |
+| v2.0 extras | `com.bluemoon.extras` | `/api/v1/vehicles`, `/api/v1/vehicles/parking-fees`, `/api/v1/utilities` | `/extras/vehicles`, `/extras/parking`, `/extras/utilities` | `vehicles`, `utility_settings`, `utility_tariffs`, `meter_readings` (see `docs/EXTRAS_MODULE.md`) |
 
 ## 3. Entity relationship diagram (current schema)
 
@@ -41,6 +41,8 @@ erDiagram
     fee_items ||--o{ fee_collections : "generates"
     fee_collections ||--o{ fee_payments : "paid by"
     users ||--o{ fee_payments : "collected_by"
+    households ||--o{ vehicles : "registers"
+    households ||--o{ meter_readings : "has readings"
 
     users {
         bigint id PK
@@ -88,6 +90,38 @@ erDiagram
         varchar recorded_by
         timestamp created_at
     }
+    vehicles {
+        bigint id PK
+        bigint household_id FK
+        varchar vehicle_type
+        varchar license_plate UK
+        timestamp created_at
+    }
+    utility_settings {
+        varchar utility_type PK
+        varchar unit
+        decimal vat_percent
+        decimal env_fee_percent
+        varchar note
+    }
+    utility_tariffs {
+        bigint id PK
+        varchar utility_type
+        int tier_no
+        decimal from_qty
+        decimal to_qty
+        decimal unit_price
+    }
+    meter_readings {
+        bigint id PK
+        bigint household_id FK
+        varchar utility_type
+        varchar billing_cycle
+        decimal previous_index
+        decimal current_index
+        decimal consumption
+        decimal amount
+    }
     fee_items {
         bigint id PK
         varchar name
@@ -127,6 +161,7 @@ The assignment statement does not define separate roles: every Management Board 
 | Action | Who |
 |---|---|
 | Create, edit, delete apartments, households, residents and residency changes (`POST/PUT/PATCH/DELETE /api/v1/apartments|households|residents/**`) | `BQT_ADMIN` only |
+| Create, edit, delete vehicles; generate/delete parking fees; save or delete electricity, water and internet bills and meter readings (`POST/PUT/PATCH/DELETE /api/v1/vehicles/**`, `/api/v1/utilities/**`) | `BQT_ADMIN` only |
 | Create, edit, delete fee items (`POST/PUT/PATCH/DELETE /api/v1/fee-items/**`), generate collections, delete a fee collection (`DELETE /api/v1/fee-collections/**`) | `BQT_ADMIN` only (enforced in `SecurityConfig`, others get `403`) |
 | Everything else (view fees and residents, record payments, residents, statistics, own profile) | any signed-in user |
 
@@ -141,7 +176,8 @@ New accounts get `BQT_MEMBER`; the seed account `admin` is `BQT_ADMIN`. Keep fee
 - **Price limits:** service fee 2,500–16,500 VND/m²; management fee from 7,000 VND/m².
 - **Locks:** once a fee has collections, its category/type/price cannot change and it cannot be deleted (409). A collection with payments cannot be deleted (409).
 - **Residency status:** `THUONG_TRU`, `TAM_TRU`, `TAM_VANG`.
-- **v2.0 parking:** motorbike 70,000 VND and car 1,200,000 VND per vehicle per month.
+- **v2.0 parking:** motorbike 70,000 VND and car 1,200,000 VND per vehicle per month, one `fee_items` row per month (`category=PARKING`, `billing_type=PER_VEHICLE`).
+- **v2.0 utilities:** electricity and water are priced from meter readings with progressive tiers plus VAT and environment fee; internet is a typed amount. Each month is a `fee_items` row (`ELECTRICITY`, `WATER`, `INTERNET`, `billing_type=MANUAL`). The fee page of Member 3 collects the money; these items are created and edited only under `/extras`.
 
 ## 6. Main flow
 

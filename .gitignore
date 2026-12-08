@@ -49,3 +49,8 @@ logs/
 *.tmp
 *.bak
 *.swp
+
+# Database dumps and local AI tooling must never be committed
+*_backup.sql
+bluemoon_db_backup.sql
+.github/modernize/

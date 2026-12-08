@@ -2,6 +2,7 @@ import React from 'react';
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import AuthShell from "../components/AuthShell";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -18,42 +19,44 @@ export default function LoginPage() {
       await login(form);
       navigate("/profile");
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid username or password");
+      setError(err.response?.data?.message || "Sai tên đăng nhập hoặc mật khẩu");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div style={{ maxWidth: 400, margin: "40px auto" }}>
-      <h2>BlueMoon BQT Login</h2>
-      {error && <p style={{ color: "crimson" }}>{error}</p>}
+    <AuthShell>
+      <h2>Đăng nhập</h2>
+      <p className="auth-lead">Dành cho ban quản lý chung cư BlueMoon.</p>
+      {error && <div className="auth-error" role="alert">{error}</div>}
       <form onSubmit={onSubmit}>
-        <div>
-          <label>Username</label>
-          <input
-            type="text"
-            value={form.username}
-            onChange={(e) => setForm({ ...form, username: e.target.value })}
-            required
-          />
-        </div>
-        <div>
-          <label>Password</label>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-          />
-        </div>
+        <label htmlFor="username">Tên đăng nhập</label>
+        <input
+          id="username"
+          type="text"
+          autoComplete="username"
+          autoFocus
+          value={form.username}
+          onChange={(e) => setForm({ ...form, username: e.target.value })}
+          required
+        />
+        <label htmlFor="password">Mật khẩu</label>
+        <input
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          required
+        />
         <button type="submit" disabled={submitting}>
-          {submitting ? "Signing in..." : "Login"}
+          {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
-      <p>
-        Need an account? <Link to="/register">Register</Link>
+      <p className="auth-alt">
+        Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

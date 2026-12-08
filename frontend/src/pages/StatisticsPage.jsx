@@ -13,6 +13,7 @@ import {
   YAxis,
 } from "recharts";
 import { statisticsApi } from "../api/statisticsApi";
+import { box as themeBox, btn as themeBtn, input, label, table, th, td } from "../ui/theme";
 
 const CHART_COLORS = ["#1d4ed8", "#0f766e", "#d97706", "#7c3aed", "#db2777", "#0284c7", "#65a30d"];
 
@@ -41,75 +42,16 @@ const EMPTY_TABLE_FILTER = {
   sortDir: "asc",
 };
 
-const box = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
-  background: "#fff",
-  boxSizing: "border-box",
-};
-
-const btn = {
-  padding: "7px 14px",
-  borderRadius: 6,
-  border: "1px solid #cbd5e1",
-  background: "#f8fafc",
-  color: "#0f172a",
-  cursor: "pointer",
-  fontSize: 14,
-};
-
-const btnPrimary = {
-  ...btn,
-  background: "#1d4ed8",
-  color: "#fff",
-  borderColor: "#1d4ed8",
-};
-
-const btnSuccess = {
-  ...btn,
-  background: "#15803d",
-  color: "#fff",
-  borderColor: "#15803d",
-};
-
-const inputStyle = {
-  padding: "7px 10px",
-  border: "1px solid #cbd5e1",
-  borderRadius: 6,
-  width: "100%",
-  boxSizing: "border-box",
-  fontSize: 14,
-  background: "#fff",
-};
-
-const labelStyle = {
-  display: "block",
-  fontSize: 13,
-  color: "#475569",
-  marginBottom: 4,
-  fontWeight: 500,
-};
-
-const tableStyle = {
-  width: "100%",
-  borderCollapse: "collapse",
-  fontSize: 14,
-};
-
-const thStyle = {
-  textAlign: "left",
-  padding: "9px 10px",
-  borderBottom: "2px solid #e2e8f0",
-  background: "#f8fafc",
-  whiteSpace: "nowrap",
-};
-
-const tdStyle = {
-  padding: "9px 10px",
-  borderBottom: "1px solid #f1f5f9",
-};
+// Statistics lays its buttons out with flex gaps, so the shared styles lose their right margin here.
+const box = { ...themeBox, padding: 16, boxSizing: "border-box" };
+const btn = { ...themeBtn, marginRight: 0, fontSize: 14 };
+const btnPrimary = { ...btn, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" };
+const btnSuccess = { ...btn, background: "#15803d", color: "#fff", borderColor: "#15803d" };
+const inputStyle = { ...input, fontSize: 14 };
+const labelStyle = label;
+const tableStyle = table;
+const thStyle = th;
+const tdStyle = td;
 
 const moneyVnd = (value) => `${Math.round(Number(value || 0)).toLocaleString("vi-VN")} VNĐ`;
 

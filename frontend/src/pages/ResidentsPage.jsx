@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useState } from "react";
 import { apartmentApi, householdApi, residentApi } from "../api/residentApi";
 import { downloadCsv } from "../utils/csv";
 import { useAuth } from "../auth/AuthContext";
+import { box, btn, btnPrimary, btnDanger, input, label, table, th, td } from "../ui/theme";
+import { useConfirm, useToast } from "../ui/feedback";
+import { PageHeader, Pagination, Tabs, usePagination } from "../ui/components";
 
 const STATUS_LABELS = {
   THUONG_TRU: "Thường trú",
@@ -58,34 +61,6 @@ const emptyResident = {
   note: "",
 };
 
-const box = {
-  border: "1px solid #e2e8f0",
-  borderRadius: 8,
-  padding: 16,
-  marginBottom: 16,
-  background: "#fff",
-};
-const btn = {
-  padding: "6px 12px",
-  borderRadius: 6,
-  border: "1px solid #cbd5e1",
-  background: "#f8fafc",
-  cursor: "pointer",
-  marginRight: 6,
-};
-const btnPrimary = { ...btn, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" };
-const btnDanger = { ...btn, background: "#dc2626", color: "#fff", borderColor: "#dc2626" };
-const input = {
-  padding: "6px 10px",
-  border: "1px solid #cbd5e1",
-  borderRadius: 6,
-  width: "100%",
-  boxSizing: "border-box",
-};
-const label = { display: "block", fontSize: 13, color: "#475569", marginBottom: 4 };
-const table = { width: "100%", borderCollapse: "collapse", fontSize: 14 };
-const th = { textAlign: "left", padding: "8px 10px", borderBottom: "2px solid #e2e8f0", background: "#f8fafc" };
-const td = { padding: "8px 10px", borderBottom: "1px solid #f1f5f9" };
 
 function FormRow({ children }) {
   return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12, marginBottom: 12 }}>{children}</div>;
@@ -113,6 +88,8 @@ function ListHeader({ title, onExport }) {
 }
 
 export default function ResidentsPage() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const { user } = useAuth();
   const isAdmin = user?.role === "BQT_ADMIN";
   const [tab, setTab] = useState("apartments");
@@ -143,12 +120,10 @@ export default function ResidentsPage() {
 
   const showError = (e) => {
     const msg = e?.response?.data?.message || e?.response?.data?.error || e.message || "Có lỗi xảy ra";
-    setError(typeof msg === "string" ? msg : JSON.stringify(msg));
-    setTimeout(() => setError(""), 5000);
+    toast.error(typeof msg === "string" ? msg : JSON.stringify(msg));
   };
   const showMsg = (m) => {
-    setMessage(m);
-    setTimeout(() => setMessage(""), 3000);
+    toast.success(m);
   };
 
   const loadApartments = useCallback(async () => {
@@ -233,7 +208,7 @@ export default function ResidentsPage() {
   };
 
   const deleteApartment = async (id) => {
-    if (!window.confirm("Xóa căn hộ này?")) return;
+    if (!await confirm({ title: "Xóa căn hộ", message: "Bạn có chắc muốn xóa căn hộ này? Thao tác không thể hoàn tác.", danger: true })) return;
     try {
       await apartmentApi.remove(id);
       showMsg("Đã xóa căn hộ");
@@ -278,7 +253,7 @@ export default function ResidentsPage() {
   };
 
   const deleteHousehold = async (id) => {
-    if (!window.confirm("Xóa hộ gia đình này?")) return;
+    if (!await confirm({ title: "Xóa hộ gia đình", message: "Bạn có chắc muốn xóa hộ gia đình này? Thao tác không thể hoàn tác.", danger: true })) return;
     try {
       await householdApi.remove(id);
       showMsg("Đã xóa hộ gia đình");
@@ -327,7 +302,7 @@ export default function ResidentsPage() {
   };
 
   const deleteResident = async (id) => {
-    if (!window.confirm("Xóa nhân khẩu này?")) return;
+    if (!await confirm({ title: "Xóa nhân khẩu", message: "Bạn có chắc muốn xóa nhân khẩu này? Thao tác không thể hoàn tác.", danger: true })) return;
     try {
       await residentApi.remove(id);
       showMsg("Đã xóa nhân khẩu");
@@ -397,36 +372,18 @@ export default function ResidentsPage() {
     { id: "search", label: "Tra cứu / Lọc" },
   ];
 
+  const aptPager = usePagination(apartments);
+  const hhPager = usePagination(households);
+  const resPager = usePagination(residents);
   return (
     <div>
-      <h1 style={{ marginTop: 0 }}>Quản lý Cư dân & Căn hộ</h1>
+      <PageHeader title="Quản lý Cư dân & Căn hộ" subtitle="Quản lý căn hộ, hộ gia đình và nhân khẩu của chung cư." />
       <style>{`@media print { aside, header, .no-print, button, select, input { display: none !important; } }`}</style>
 
-      {error && (
-        <div style={{ ...box, background: "#fef2f2", borderColor: "#fecaca", color: "#b91c1c" }}>{error}</div>
-      )}
-      {message && (
-        <div style={{ ...box, background: "#f0fdf4", borderColor: "#bbf7d0", color: "#15803d" }}>{message}</div>
-      )}
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              ...btn,
-              background: tab === t.id ? "#1d4ed8" : "#f8fafc",
-              color: tab === t.id ? "#fff" : "#0f172a",
-              borderColor: tab === t.id ? "#1d4ed8" : "#cbd5e1",
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-      {loading && <p>Đang tải...</p>}
+      {loading && <div className="loading-note"><span className="spinner" aria-hidden="true" />Đang tải...</div>}
 
       {tab === "apartments" && (
         <>
@@ -481,7 +438,7 @@ export default function ResidentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {apartments.map((a) => (
+                {aptPager.items.map((a) => (
                   <tr key={a.id}>
                     <td style={td}>{a.roomCode}</td>
                     <td style={td}>{a.floorNumber}</td>
@@ -501,6 +458,7 @@ export default function ResidentsPage() {
                 )}
               </tbody>
             </table>
+            <Pagination pager={aptPager} />
           </div>
         </>
       )}
@@ -556,7 +514,7 @@ export default function ResidentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {households.map((h) => (
+                {hhPager.items.map((h) => (
                   <tr key={h.id}>
                     <td style={td}>{h.roomCode}</td>
                     <td style={td}>{h.headOfHousehold}</td>
@@ -576,6 +534,7 @@ export default function ResidentsPage() {
                 )}
               </tbody>
             </table>
+            <Pagination pager={hhPager} />
           </div>
         </>
       )}
@@ -643,7 +602,7 @@ export default function ResidentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {residents.map((r) => (
+                {resPager.items.map((r) => (
                   <tr key={r.id}>
                     <td style={td}>{r.fullName}</td>
                     <td style={td}>{r.roomCode}</td>
@@ -666,6 +625,7 @@ export default function ResidentsPage() {
                 )}
               </tbody>
             </table>
+            <Pagination pager={resPager} />
           </div>
         </>
       )}
