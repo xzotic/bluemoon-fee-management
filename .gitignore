@@ -1,0 +1,56 @@
+# Compiled class files / Java / Maven / Gradle
+*.class
+*.jar
+*.war
+*.ear
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Gradle
+.gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# Node / React / Vite / CRA
+node_modules/
+dist/
+build/
+coverage/
+.pnp
+.pnp.js
+.eslintcache
+
+# Environment & local config files
+.env
+.env.local
+.env.*.local
+**/application-local.properties
+**/application-local.yml
+
+# IDEs & Editors
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+logs/
+*.tmp
+*.bak
+*.swp
+
+# Database dumps and local AI tooling must never be committed
+*_backup.sql
+bluemoon_db_backup.sql
+.github/modernize/

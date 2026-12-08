@@ -1,0 +1,23 @@
+package com.bluemoon.fee.repository;
+
+import com.bluemoon.fee.entity.FeeItem;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface FeeItemRepository extends JpaRepository<FeeItem, Long> {
+
+    @Query("""
+        SELECT f FROM FeeItem f
+        WHERE (:keyword IS NULL OR LOWER(f.name) LIKE LOWER(CONCAT('%', :keyword, '%')))
+          AND (:category IS NULL OR f.category = :category)
+          AND (:billingType IS NULL OR f.billingType = :billingType)
+        ORDER BY f.id DESC
+        """)
+    List<FeeItem> search(
+            @Param("keyword") String keyword,
+            @Param("category") String category,
+            @Param("billingType") String billingType);
+}
