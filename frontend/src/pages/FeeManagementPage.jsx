@@ -394,11 +394,20 @@ export default function FeeManagementPage() {
                       disabled={Boolean(editingItem && editingItem.collectionCount > 0)}
                       onChange={(e) => setItemForm({ ...itemForm, unitPrice: e.target.value })} />
                   </Field>
-                  <Field label="Kỳ thu">
-                    <input style={input} value={itemForm.billingCycle} maxLength={30}
-                      onChange={(e) => setItemForm({ ...itemForm, billingCycle: e.target.value })}
-                      placeholder="VD: 2026-12" />
-                  </Field>
+                  {itemForm.category === "CONTRIBUTION" ? (
+                    <Field label="Kỳ thu (đợt)">
+                      <input style={input} value={itemForm.billingCycle} maxLength={7}
+                        pattern="\d{4}(-(0[1-9]|1[0-2])|-[Qq][1-4])?" title="Dạng 2026-12, 2026-Q4 hoặc 2026"
+                        onChange={(e) => setItemForm({ ...itemForm, billingCycle: e.target.value })}
+                        placeholder="VD: 2026-Q4" />
+                    </Field>
+                  ) : (
+                    // Monthly fees: one per month, picked from a calendar so the format is always "2026-12".
+                    <Field label="Tháng thu *">
+                      <input style={input} type="month" required value={itemForm.billingCycle}
+                        onChange={(e) => setItemForm({ ...itemForm, billingCycle: e.target.value })} />
+                    </Field>
+                  )}
                   <Field label="Hạn nộp">
                     <input style={input} type="date" value={itemForm.dueDate}
                       onChange={(e) => setItemForm({ ...itemForm, dueDate: e.target.value })} />
