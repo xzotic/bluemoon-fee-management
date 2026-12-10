@@ -7,6 +7,10 @@ import java.time.Instant;
 @Table(name = "users")
 public class User {
 
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_APPROVED = "APPROVED";
+    public static final String STATUS_REJECTED = "REJECTED";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -26,8 +30,16 @@ public class User {
     @Column(length = 20)
     private String phone;
 
-    @Column(nullable = false, length = 30)
-    private String role = "BQT_MEMBER";
+    /** PENDING (just registered), APPROVED (full access) or REJECTED. */
+    @Column(nullable = false, length = 20)
+    private String status = STATUS_PENDING;
+
+    /** Id of the approved account that accepted or rejected this one. */
+    @Column(name = "reviewed_by")
+    private Long reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private Instant reviewedAt;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
@@ -60,8 +72,14 @@ public class User {
     public void setEmail(String email) { this.email = email; }
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public boolean isApproved() { return STATUS_APPROVED.equals(status); }
+    public Long getReviewedBy() { return reviewedBy; }
+    public void setReviewedBy(Long reviewedBy) { this.reviewedBy = reviewedBy; }
+    public Instant getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(Instant reviewedAt) { this.reviewedAt = reviewedAt; }
+    public Instant getCreatedAt() { return createdAt; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
 }

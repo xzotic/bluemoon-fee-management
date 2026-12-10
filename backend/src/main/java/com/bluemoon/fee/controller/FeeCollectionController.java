@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** What each household owes and has paid. Deleting a collection is BQT_ADMIN only (see SecurityConfig). */
+/** What each household owes and has paid. */
 @RestController
 @RequestMapping("/api/v1/fee-collections")
 public class FeeCollectionController {

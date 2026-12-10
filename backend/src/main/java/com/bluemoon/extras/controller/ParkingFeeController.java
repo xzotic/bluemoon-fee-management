@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** Parking fee of the month. Generating is a POST under /api/v1/vehicles/**, so it is BQT_ADMIN only. */
+/** Parking fee of the month. */
 @RestController
 @RequestMapping("/api/v1/vehicles/parking-fees")
 public class ParkingFeeController {
@@ -33,7 +33,7 @@ public class ParkingFeeController {
         return ResponseEntity.ok(parkingFeeService.generate(request, authentication.getName()));
     }
 
-    /** Deleting a month's parking fee is a DELETE under /api/v1/vehicles/**, so it is BQT_ADMIN only. */
+    /** Deletes a month's parking fee (refused once anyone has paid). */
     @DeleteMapping
     public ResponseEntity<DeleteFeeResult> delete(@RequestParam String billingCycle) {
         return ResponseEntity.ok(parkingFeeService.delete(billingCycle));

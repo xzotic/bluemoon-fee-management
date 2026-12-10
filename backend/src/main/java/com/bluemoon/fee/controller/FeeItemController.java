@@ -11,10 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Fee items. Creating, changing, deleting and generating collections are BQT_ADMIN only
- * (the rule is in SecurityConfig for POST/PUT/PATCH/DELETE on /api/v1/fee-items/**).
- */
+/** Fee items: service and management fees (per m2) and voluntary contribution rounds. */
 @RestController
 @RequestMapping("/api/v1/fee-items")
 public class FeeItemController {

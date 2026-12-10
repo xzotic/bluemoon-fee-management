@@ -3,6 +3,7 @@ package com.bluemoon.extras.controller;
 import com.bluemoon.extras.dto.ExtrasDtos.DeleteFeeResult;
 import com.bluemoon.extras.dto.ExtrasDtos.MeterRow;
 import com.bluemoon.extras.dto.ExtrasDtos.MeterSaveRequest;
+import com.bluemoon.extras.dto.ExtrasDtos.TariffUpdateRequest;
 import com.bluemoon.extras.dto.ExtrasDtos.TariffView;
 import com.bluemoon.extras.dto.ExtrasDtos.UtilityRow;
 import com.bluemoon.extras.dto.ExtrasDtos.UtilitySaveRequest;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Electricity / water / internet collected on behalf of providers. Saving is BQT_ADMIN only (PUT under /api/v1/utilities/**). */
+/** Electricity / water / internet collected on behalf of providers. */
 @RestController
 @RequestMapping("/api/v1/utilities")
 public class UtilityController {
@@ -43,20 +44,24 @@ public class UtilityController {
         return ResponseEntity.ok(utilityBillService.save(request, authentication.getName()));
     }
 
-    /** Deleting a month's bills is BQT_ADMIN only (DELETE under /api/v1/utilities/**). */
+    /** Deletes a month's bills (and readings), refused once anyone has paid. */
     @DeleteMapping("/bills")
     public ResponseEntity<DeleteFeeResult> delete(
             @RequestParam String utilityType,
             @RequestParam String billingCycle) {
-        DeleteFeeResult result = utilityBillService.delete(utilityType, billingCycle);
-        meterReadingService.clearIfMetered(utilityType, billingCycle);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(meterReadingService.deleteBills(utilityType, billingCycle));
     }
 
     /** The price list (tiers, VAT, environment fee) used to bill a metered utility. */
     @GetMapping("/tariffs")
     public ResponseEntity<TariffView> tariff(@RequestParam String utilityType) {
         return ResponseEntity.ok(meterReadingService.tariff(utilityType));
+    }
+
+    /** Change the price list (tiers, VAT, environment fee), e.g. when the provider or the tax rate changes. */
+    @PutMapping("/tariffs")
+    public ResponseEntity<TariffView> updateTariff(@Valid @RequestBody TariffUpdateRequest request) {
+        return ResponseEntity.ok(meterReadingService.updateTariff(request));
     }
 
     /** The meter-reading sheet of one month: every household with its old index filled in. */
@@ -67,7 +72,7 @@ public class UtilityController {
         return ResponseEntity.ok(meterReadingService.list(utilityType, billingCycle));
     }
 
-    /** Saving readings creates the households' bills, so like every write it is BQT_ADMIN only. */
+    /** Saving readings creates the households' bills. */
     @PutMapping("/meter-readings")
     public ResponseEntity<UtilitySaveResult> saveReadings(
             @Valid @RequestBody MeterSaveRequest request,

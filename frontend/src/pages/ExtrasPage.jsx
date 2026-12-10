@@ -92,7 +92,8 @@ function Field({ label: lbl, children }) {
 export default function ExtrasPage() {
   const toast = useToast();
   const { user } = useAuth();
-  const isAdmin = user?.role === "BQT_ADMIN";
+  // Every approved account may change data (ProtectedRoute only lets approved accounts reach this page).
+  const canEdit = user?.status === "APPROVED";
 
   const { tab } = useParams(); // "vehicles" | "parking" | "utilities", chosen from the sidebar
   const [households, setHouseholds] = useState([]);
@@ -124,11 +125,11 @@ export default function ExtrasPage() {
 
 
       {tab === "vehicles" && (
-        <VehiclesTab households={households} isAdmin={isAdmin} showError={showError} showMsg={showMsg} />
+        <VehiclesTab households={households} canEdit={canEdit} showError={showError} showMsg={showMsg} />
       )}
-      {tab === "parking" && <ParkingTab isAdmin={isAdmin} showError={showError} showMsg={showMsg} />}
+      {tab === "parking" && <ParkingTab canEdit={canEdit} showError={showError} showMsg={showMsg} />}
       {tab === "utilities" && (
-        <UtilitiesTab isAdmin={isAdmin} showError={showError} showMsg={showMsg} />
+        <UtilitiesTab canEdit={canEdit} showError={showError} showMsg={showMsg} />
       )}
     </div>
   );
@@ -137,7 +138,7 @@ export default function ExtrasPage() {
 // ---------------------------------------------------------------- Vehicles
 const emptyVehicle = { householdId: "", vehicleType: "MOTORBIKE", licensePlate: "" };
 
-function VehiclesTab({ households, isAdmin, showError, showMsg }) {
+function VehiclesTab({ households, canEdit, showError, showMsg }) {
   const confirm = useConfirm();
   const [vehicles, setVehicles] = useState([]);
   const [filter, setFilter] = useState({ keyword: "", vehicleType: "" });
@@ -208,7 +209,7 @@ function VehiclesTab({ households, isAdmin, showError, showMsg }) {
         { label: "Số hộ có xe", value: new Set(vehicles.map((v) => v.householdId)).size },
         { label: "Phí gửi xe mỗi tháng", value: money(monthly) },
       ]} />
-      {isAdmin && (
+      {canEdit && (
         <form style={box} onSubmit={submit}>
           <h3 style={{ marginTop: 0 }}>{editing ? "Sửa phương tiện" : "Đăng ký phương tiện"}</h3>
           <FormRow>
@@ -260,14 +261,14 @@ function VehiclesTab({ households, isAdmin, showError, showMsg }) {
           <thead>
             <tr>
               <th style={th}>Phòng</th><th style={th}>Chủ hộ</th><th style={th}>Loại xe</th><th style={th}>Biển số</th>
-              <th style={{ ...th, ...right }}>Phí/tháng</th>{isAdmin && <th style={th}></th>}
+              <th style={{ ...th, ...right }}>Phí/tháng</th>{canEdit && <th style={th}></th>}
             </tr>
           </thead>
           <tbody>
-            {loading && vehicles.length === 0 && <SkeletonRows cols={isAdmin ? 6 : 5} />}
+            {loading && vehicles.length === 0 && <SkeletonRows cols={canEdit ? 6 : 5} />}
             {!loading && vehicles.length === 0 && (
               <EmptyRow colSpan={6} title="Chưa có phương tiện nào"
-                hint={isAdmin ? "Đăng ký xe đầu tiên bằng biểu mẫu phía trên." : "Ban quản lý chưa đăng ký xe nào."} />
+                hint={canEdit ? "Đăng ký xe đầu tiên bằng biểu mẫu phía trên." : "Ban quản lý chưa đăng ký xe nào."} />
             )}
             {pager.items.map((v) => (
               <tr key={v.id}>
@@ -276,7 +277,7 @@ function VehiclesTab({ households, isAdmin, showError, showMsg }) {
                 <td style={td}><Badge tone={v.vehicleType === "CAR" ? "car" : "bike"}>{VEHICLE_LABELS[v.vehicleType] || v.vehicleType}</Badge></td>
                 <td style={td}>{v.licensePlate}</td>
                 <td style={{ ...td, ...right }}>{money(v.monthlyFee)}</td>
-                {isAdmin && (
+                {canEdit && (
                   <td style={td}>
                     <button style={btn} onClick={() => edit(v)}>Sửa</button>
                     <button style={btnDanger} onClick={() => remove(v)}>Xóa</button>
@@ -293,7 +294,7 @@ function VehiclesTab({ households, isAdmin, showError, showMsg }) {
 }
 
 // ---------------------------------------------------------------- Parking fee
-function ParkingTab({ isAdmin, showError, showMsg }) {
+function ParkingTab({ canEdit, showError, showMsg }) {
   const confirm = useConfirm();
   const [preview, setPreview] = useState({ rows: [], total: 0 });
   const [loading, setLoading] = useState(true);
@@ -349,7 +350,7 @@ function ParkingTab({ isAdmin, showError, showMsg }) {
         { label: "Ô tô", value: sum("cars") },
         { label: "Tổng phí mỗi tháng", value: money(preview.total) },
       ]} />
-      {isAdmin && (
+      {canEdit && (
         <div style={box}>
           <h3 style={{ marginTop: 0 }}>Sinh phí gửi xe theo tháng</h3>
           <FormRow>
@@ -443,39 +444,176 @@ function priceBill(tariff, consumption) {
   return { lines, base, vat, env, total: base + vat + env };
 }
 
-function TariffPanel({ type, tariff }) {
+function TariffPanel({ type, tariff, canEdit, onSaved, showError, showMsg }) {
+  const confirm = useConfirm();
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
   const unit = unitLabel(tariff.unit);
   const range = (t) => {
     const from = Number(t.fromQty);
     if (t.toQty == null) return `Trên ${fmtQty(from)} ${unit}`;
     return from === 0 ? `0 – ${fmtQty(t.toQty)} ${unit}` : `${fmtQty(from + 1)} – ${fmtQty(t.toQty)} ${unit}`;
   };
+  const note = tariff.note || TARIFF_NOTES[type];
+
+  const startEdit = () => {
+    setForm({
+      vatPercent: String(Number(tariff.vatPercent)),
+      envFeePercent: String(Number(tariff.envFeePercent)),
+      note: tariff.note || "",
+      tiers: tariff.tiers.map((t) => ({ toQty: t.toQty == null ? "" : String(Number(t.toQty)), unitPrice: String(Number(t.unitPrice)) })),
+    });
+    setEditing(true);
+  };
+
+  // Each tier starts where the previous one ends, so only "to" and the price are typed in.
+  const fromOf = (i) => (i === 0 ? 0 : num(form.tiers[i - 1].toQty));
+  const setTier = (i, field, value) =>
+    setForm({ ...form, tiers: form.tiers.map((t, j) => (j === i ? { ...t, [field]: value } : t)) });
+  const addTier = () => {
+    const tiers = [...form.tiers];
+    const lastFrom = fromOf(tiers.length - 1) ?? 0;
+    // the old last tier gets an upper bound, the new one becomes "and above"
+    tiers[tiers.length - 1] = { ...tiers[tiers.length - 1], toQty: tiers[tiers.length - 1].toQty || String(lastFrom + 100) };
+    tiers.push({ toQty: "", unitPrice: "" });
+    setForm({ ...form, tiers });
+  };
+  const removeTier = (i) => {
+    const tiers = form.tiers.filter((_, j) => j !== i);
+    tiers[tiers.length - 1] = { ...tiers[tiers.length - 1], toQty: "" };
+    setForm({ ...form, tiers });
+  };
+
+  const save = async () => {
+    const problems = [];
+    const tiers = form.tiers.map((t, i) => {
+      const last = i === form.tiers.length - 1;
+      const from = fromOf(i);
+      const to = last ? null : num(t.toQty);
+      const price = num(t.unitPrice);
+      if (!last && (to == null || from == null || to <= from)) problems.push(`Bậc ${i + 1}: "đến" phải lớn hơn ${fmtQty(from ?? 0)}`);
+      if (price == null || price < 0) problems.push(`Bậc ${i + 1}: nhập đơn giá`);
+      return { fromQty: from, toQty: to, unitPrice: price };
+    });
+    const vat = num(form.vatPercent);
+    const env = num(form.envFeePercent);
+    if (vat == null || vat < 0 || vat > 100) problems.push("VAT phải từ 0 đến 100%");
+    if (env == null || env < 0 || env > 100) problems.push("Phí môi trường phải từ 0 đến 100%");
+    if (problems.length) {
+      showError({ message: problems.join("; ") });
+      return;
+    }
+    const ok = await confirm({
+      title: "Lưu biểu giá mới?",
+      message: "Các hóa đơn đã lưu giữ nguyên số tiền. Biểu giá mới áp dụng từ lần lưu chỉ số tiếp theo (kể cả khi lưu lại tháng chưa thu tiền).",
+      confirmLabel: "Lưu biểu giá",
+    });
+    if (!ok) return;
+    setSaving(true);
+    try {
+      const updated = await utilityApi.updateTariff({
+        utilityType: type, vatPercent: vat, envFeePercent: env, note: form.note.trim() || null, tiers,
+      });
+      showMsg("Đã cập nhật biểu giá");
+      setEditing(false);
+      onSaved(updated);
+    } catch (e) {
+      showError(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <details style={{ margin: "4px 0 14px" }}>
+    <details style={{ margin: "4px 0 14px" }} open={editing || undefined}>
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>
         Biểu giá đang áp dụng ({tariff.tiers.length} bậc, VAT {Number(tariff.vatPercent)}%
         {Number(tariff.envFeePercent) > 0 ? `, phí bảo vệ môi trường ${Number(tariff.envFeePercent)}%` : ""})
       </summary>
-      <table style={{ ...table, marginTop: 8, maxWidth: 520 }}>
-        <thead>
-          <tr><th style={th}>Bậc</th><th style={th}>Mức sử dụng</th><th style={{ ...th, ...right }}>Đơn giá (chưa VAT)</th></tr>
-        </thead>
-        <tbody>
-          {tariff.tiers.map((t) => (
-            <tr key={t.tierNo}>
-              <td style={td}>{t.tierNo}</td>
-              <td style={td}>{range(t)}</td>
-              <td style={{ ...td, ...right }}>{money(t.unitPrice)}/{unit}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {TARIFF_NOTES[type] && <div style={{ marginTop: 8, fontSize: 13, color: "#64748b" }}>{TARIFF_NOTES[type]}</div>}
+
+      {!editing && (
+        <>
+          <table style={{ ...table, marginTop: 8, maxWidth: 520 }}>
+            <thead>
+              <tr><th style={th}>Bậc</th><th style={th}>Mức sử dụng</th><th style={{ ...th, ...right }}>Đơn giá (chưa VAT)</th></tr>
+            </thead>
+            <tbody>
+              {tariff.tiers.map((t) => (
+                <tr key={t.tierNo}>
+                  <td style={td}>{t.tierNo}</td>
+                  <td style={td}>{range(t)}</td>
+                  <td style={{ ...td, ...right }}>{money(t.unitPrice)}/{unit}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {note && <div style={{ marginTop: 8, fontSize: 13, color: "#64748b" }}>{note}</div>}
+          {canEdit && <button style={{ ...btn, marginTop: 10 }} onClick={startEdit}>Sửa biểu giá</button>}
+        </>
+      )}
+
+      {editing && form && (
+        <div style={{ ...box, marginTop: 10, maxWidth: 640 }}>
+          <table style={{ ...table, marginBottom: 10 }}>
+            <thead>
+              <tr>
+                <th style={th}>Bậc</th><th style={th}>Từ ({unit})</th><th style={th}>Đến ({unit})</th>
+                <th style={th}>Đơn giá (đ/{unit}, chưa VAT)</th><th style={th}></th>
+              </tr>
+            </thead>
+            <tbody>
+              {form.tiers.map((t, i) => {
+                const last = i === form.tiers.length - 1;
+                return (
+                  <tr key={i}>
+                    <td style={td}>{i + 1}</td>
+                    <td style={{ ...td, color: "#64748b" }}>{fromOf(i) == null ? "—" : fmtQty(fromOf(i))}</td>
+                    <td style={{ ...td, width: 140 }}>
+                      {last
+                        ? <span style={{ color: "#64748b" }}>trở lên</span>
+                        : <input style={input} type="number" min="0" step="any" aria-label={`Bậc ${i + 1} đến`}
+                            value={t.toQty} onChange={(e) => setTier(i, "toQty", e.target.value)} />}
+                    </td>
+                    <td style={{ ...td, width: 170 }}>
+                      <input style={input} type="number" min="0" step="any" aria-label={`Bậc ${i + 1} đơn giá`}
+                        value={t.unitPrice} onChange={(e) => setTier(i, "unitPrice", e.target.value)} />
+                    </td>
+                    <td style={{ ...td, textAlign: "right" }}>
+                      {form.tiers.length > 1 && (
+                        <button type="button" style={{ ...btnDanger, marginRight: 0 }} onClick={() => removeTier(i)}>Xóa</button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <button type="button" style={btn} onClick={addTier}>+ Thêm bậc</button>
+          <FormRow>
+            <Field label="VAT (%)">
+              <input style={input} type="number" min="0" max="100" step="any" value={form.vatPercent}
+                onChange={(e) => setForm({ ...form, vatPercent: e.target.value })} />
+            </Field>
+            <Field label="Phí bảo vệ môi trường (%)">
+              <input style={input} type="number" min="0" max="100" step="any" value={form.envFeePercent}
+                onChange={(e) => setForm({ ...form, envFeePercent: e.target.value })} />
+            </Field>
+          </FormRow>
+          <Field label="Ghi chú (căn cứ, ngày hiệu lực)">
+            <input style={input} maxLength={255} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+          </Field>
+          <div style={{ marginTop: 14 }}>
+            <button style={btnPrimary} disabled={saving} onClick={save}>{saving ? "Đang lưu..." : "Lưu biểu giá"}</button>
+            <button style={btn} disabled={saving} onClick={() => setEditing(false)}>Hủy</button>
+          </div>
+        </div>
+      )}
     </details>
   );
 }
 
-function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, showError, showMsg, onSaved, children }) {
+function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, showError, showMsg, onSaved, children }) {
   const [rows, setRows] = useState([]);
   const [inputs, setInputs] = useState({}); // householdId -> { previous, current } as typed
   const [open, setOpen] = useState({}); // householdId -> price breakdown expanded
@@ -530,7 +668,7 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
     const entries = [];
     const problems = [];
     rows.forEach((r) => {
-      if (Number(r.amountPaid || 0) > 0) return; // already paid: the reading is frozen
+      if (Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth) return; // frozen readings are not sent
       const c = calc(r);
       if (c.state === "empty") return;
       if (c.state === "needPrevious") problems.push(`${r.roomCode}: nhập chỉ số cũ`);
@@ -577,17 +715,18 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
           {loading && rows.length === 0 && <SkeletonRows cols={7} />}
           {!loading && rows.length === 0 && <EmptyRow colSpan={7} title="Chưa có hộ nào" hint="Thêm hộ gia đình ở mục Cư dân & Căn hộ." />}
           {rows.map((r) => {
-            const locked = Number(r.amountPaid || 0) > 0; // money already collected: the reading cannot change
+            // Frozen once money was collected, or once next month's reading continues from this one.
+            const locked = Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth;
             const inp = inputs[r.householdId] || { previous: "", current: "" };
             const c = calc(r);
-            const canEdit = isAdmin && !locked;
+            const editable = canEdit && !locked;
             return (
               <React.Fragment key={r.householdId}>
                 <tr>
                   <td style={td}>{r.roomCode}</td>
                   <td style={td}>{r.headOfHousehold}</td>
                   <td style={{ ...td, ...right, width: 150 }}>
-                    {r.previousEditable && canEdit ? (
+                    {r.previousEditable && editable ? (
                       <input style={{ ...input, textAlign: "right" }} type="number" min="0" step="any" placeholder="Chỉ số đầu kỳ"
                         value={inp.previous} onChange={(e) => setField(r.householdId, "previous", e.target.value)} />
                     ) : (
@@ -596,7 +735,7 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
                   </td>
                   <td style={{ ...td, width: 150 }}>
                     <input style={{ ...input, textAlign: "right", ...(c.state === "tooLow" ? { borderColor: "#dc2626" } : {}) }}
-                      type="number" min="0" step="any" disabled={!canEdit} value={inp.current}
+                      type="number" min="0" step="any" disabled={!editable} value={inp.current}
                       onChange={(e) => setField(r.householdId, "current", e.target.value)} />
                     {c.state === "tooLow" && <div style={{ color: "#b91c1c", fontSize: 12, textAlign: "right" }}>Nhỏ hơn chỉ số cũ</div>}
                   </td>
@@ -613,6 +752,9 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
                     {r.status
                       ? <Badge tone={r.status.toLowerCase()}>{STATUS_LABELS[r.status] || r.status}</Badge>
                       : <Badge tone="none">Chưa có khoản thu</Badge>}
+                    {r.lockedByLaterMonth && (
+                      <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>Đã khóa: tháng sau đã nhập chỉ số</div>
+                    )}
                   </td>
                 </tr>
                 {open[r.householdId] && c.state === "ok" && (
@@ -658,7 +800,7 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
         )}
       </table>
 
-      {isAdmin && (
+      {canEdit && (
         <div style={{ marginTop: 12 }}>
           <button style={btnPrimary} onClick={save}>Lưu chỉ số</button>
           {children}
@@ -671,7 +813,7 @@ function MeterSheet({ utilityType, cycle, dueDate, isAdmin, tariff, version, sho
   );
 }
 
-function UtilitiesTab({ isAdmin, showError, showMsg }) {
+function UtilitiesTab({ canEdit, showError, showMsg }) {
   const confirm = useConfirm();
   const [utilityType, setUtilityType] = useState("ELECTRICITY");
   const [cycle, setCycle] = useState(thisMonth());
@@ -764,7 +906,7 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
     }
   };
 
-  const deleteButton = isAdmin && billed.length > 0
+  const deleteButton = canEdit && billed.length > 0
     ? <button style={btnDanger} onClick={removeMonth}>Xóa khoản thu tháng này</button>
     : null;
 
@@ -789,7 +931,7 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
         <Field label="Tháng">
           <input style={input} type="month" value={cycle} onChange={(e) => setCycle(e.target.value)} />
         </Field>
-        {isAdmin && (
+        {canEdit && (
           <Field label="Hạn nộp (không bắt buộc)">
             <input style={input} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Field>
@@ -802,14 +944,17 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
         </div>
       )}
 
-      {metered && tariff && <TariffPanel type={utilityType} tariff={tariff} />}
+      {metered && tariff && (
+        <TariffPanel type={utilityType} tariff={tariff} canEdit={canEdit} showError={showError} showMsg={showMsg}
+          onSaved={(t) => { setTariff(t); setVersion((v) => v + 1); }} />
+      )}
 
       {metered && !tariff && (
         <div style={{ color: "#64748b", padding: "12px 0" }}>Chưa tải được biểu giá của loại này.</div>
       )}
 
       {metered && tariff && (
-        <MeterSheet utilityType={utilityType} cycle={cycle} dueDate={dueDate} isAdmin={isAdmin} tariff={tariff}
+        <MeterSheet utilityType={utilityType} cycle={cycle} dueDate={dueDate} canEdit={canEdit} tariff={tariff}
           version={version} showError={showError} showMsg={showMsg}
           onSaved={async (w) => { await load(); setWarnings(w); setVersion((v) => v + 1); }}>
           {deleteButton}
@@ -818,7 +963,7 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
 
       {!metered && (
         <>
-          {isAdmin && (
+          {canEdit && (
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
               <input style={{ ...input, width: 290 }} type="number" min="0" step="1000" placeholder="Cước gói chung, ví dụ 220000"
                 value={bulk} onChange={(e) => setBulk(e.target.value)} />
@@ -843,7 +988,7 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
                     <td style={td}>{r.headOfHousehold}</td>
                     <td style={{ ...td, width: 200 }}>
                       <input style={{ ...input, textAlign: "right" }} type="number" min="0" step="1000"
-                        disabled={!isAdmin || locked} value={amounts[r.householdId] ?? ""}
+                        disabled={!canEdit || locked} value={amounts[r.householdId] ?? ""}
                         onChange={(e) => setAmounts({ ...amounts, [r.householdId]: e.target.value })} />
                     </td>
                     <td style={td}>
@@ -857,7 +1002,7 @@ function UtilitiesTab({ isAdmin, showError, showMsg }) {
             </tbody>
           </table>
 
-          {isAdmin && (
+          {canEdit && (
             <div style={{ marginTop: 12 }}>
               <button style={btnPrimary} onClick={save}>Lưu số tiền</button>
               {deleteButton}

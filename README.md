@@ -7,9 +7,9 @@ Built as a course project for *Introduction to Software Engineering*.
 ## Features
 
 **Version 1.0**
-- **Accounts:** register, sign in, edit your profile and change your password. All other features require a signed-in account.
+- **Accounts:** register, sign in, edit your profile and change your password. A new account waits on an approval screen until an approved member accepts it; approved accounts can use every feature.
 - **Apartments and residents:** apartments, households and their members, plus residency changes such as temporary stay and temporary absence.
-- **Fee management:** create fees, either mandatory and based on apartment area (service fee, management fee) or voluntary contributions (charity and community funds). Only administrators can create, edit or delete fees.
+- **Fee management:** create fees, either mandatory and based on apartment area (service fee, management fee) or voluntary contributions (charity and community funds).
 - **Fee collection:** record payments per household and view payment history.
 - **Search and statistics:** look up households, residents and payments, and see summaries of collected and outstanding amounts.
 
@@ -43,7 +43,7 @@ cd <REPO_NAME>
 ```
 
 ### 2. Create the database
-Start MySQL, then load the schema and the sample data:
+Start MySQL, then load the schema and the sample data (39 apartments, 36 households, about 110 residents, fees and payments from September to December 2026, vehicles, meter readings and contribution rounds):
 ```bash
 mysql -u root -p < database/schema.sql
 mysql -u root -p < database/seed.sql
@@ -93,7 +93,7 @@ Open `http://localhost:5173` and sign in with the sample account:
 |---|---|
 | `admin` | `Admin@123` |
 
-Accounts created through the register page are regular members. Only `admin` (role `BQT_ADMIN`) can create, edit or delete fee items, apartments, households and residents; members can view and search, and record fee payments.
+Every approved account can use the whole application. An account created through the register page starts as **pending**: it can sign in but only sees a waiting-for-approval screen until an approved member accepts it under *Hệ thống → Duyệt tài khoản*. The sample data has one pending account, `nguoimoi` (same password), to try this.
 
 To point the frontend at a different API address, create `frontend/.env.local` with `VITE_API_BASE_URL=http://host:port/api/v1`.
 
@@ -115,26 +115,28 @@ cd backend
 
 ## API overview
 
-Base URL: `http://localhost:8080/api/v1`. Protected endpoints expect the header `Authorization: Bearer <token>`.
+Base URL: `http://localhost:8080/api/v1`. Protected endpoints expect the header `Authorization: Bearer <token>`. "yes" means an **approved** account; a pending account only reaches `/auth/*`.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| POST | `/auth/register` | no | Create an account |
+| POST | `/auth/register` | no | Create an account (starts pending) |
 | POST | `/auth/login` | no | Sign in and receive a token |
 | GET | `/auth/me` | yes | Current user's profile |
 | PUT | `/auth/profile` | yes | Update profile |
 | PUT | `/auth/change-password` | yes | Change password |
-| GET/POST/PUT/DELETE | `/fee-items` | yes (write: admin) | Fee items |
-| POST | `/fee-items/{id}/generate-collections` | admin | Create amounts due for all households |
+| GET | `/accounts`, `/accounts/pending-count` | yes | Accounts and their approval status |
+| POST | `/accounts/{id}/approve`, `/accounts/{id}/reject` | yes | Accept or refuse an account (not your own) |
+| GET/POST/PUT/DELETE | `/fee-items` | yes | Fee items |
+| POST | `/fee-items/{id}/generate-collections` | yes | Create amounts due for all households |
 | GET | `/fee-collections` | yes | List/filter collections (`feeItemId`, `householdId`, `status`, `keyword`) |
 | GET | `/fee-collections/history` | yes | Payment history |
 | GET | `/fee-collections/notice` | yes | Fee notice for one household |
 | POST | `/fee-collections/{id}/pay` | yes | Record a payment |
 | GET | `/statistics/overview`, `/monthly`, `/by-category`, `/voluntary-campaigns`, `/details` | yes | Statistics (see `docs/STATISTICS_MODULE.md`) |
 | GET | `/statistics/export/excel`, `/statistics/export/csv` | yes | Download the report |
-| GET/POST/PUT/DELETE | `/vehicles` | yes (write: admin) | Registered vehicles |
-| POST | `/vehicles/parking-fees/generate` | admin | Create the month's parking fee |
-| GET/PUT/DELETE | `/utilities/bills`, `/utilities/meter-readings` | yes (write: admin) | Electricity, water, internet (see `docs/EXTRAS_MODULE.md`) |
+| GET/POST/PUT/DELETE | `/vehicles` | yes | Registered vehicles |
+| POST | `/vehicles/parking-fees/generate` | yes | Create the month's parking fee |
+| GET/PUT/DELETE | `/utilities/bills`, `/utilities/meter-readings`, `/utilities/tariffs` | yes | Electricity, water, internet and their price lists (see `docs/EXTRAS_MODULE.md`) |
 
 Endpoints for the other modules are added under the same base URL as they are built.
 
@@ -149,7 +151,7 @@ Keep schema changes in `database/schema.sql`. The backend validates tables again
 ```sql
 DROP DATABASE IF EXISTS bluemoon_db;
 ```
-Run that line in MySQL Workbench or in the `mysql -u root -p` prompt. Module conventions are described in `docs/ARCHITECTURE.md`.
+Run that line in MySQL Workbench or in the `mysql -u root -p` prompt. If you would rather keep your data, run the matching files in `database/migrations/` instead (for the account approval change: `2026-12-10-account-approval.sql`). Module conventions are described in `docs/ARCHITECTURE.md`.
 
 ## Troubleshooting
 

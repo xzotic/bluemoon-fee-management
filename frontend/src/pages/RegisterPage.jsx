@@ -25,7 +25,7 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       await register(form);
-      navigate("/profile");
+      navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.message || "Đăng ký không thành công");
     } finally {
@@ -36,7 +36,7 @@ export default function RegisterPage() {
   return (
     <AuthShell>
       <h2>Tạo tài khoản</h2>
-      <p className="auth-lead">Tài khoản mới có quyền xem, chưa được chỉnh sửa dữ liệu.</p>
+      <p className="auth-lead">Sau khi đăng ký, một thành viên ban quản lý cần duyệt tài khoản trước khi bạn sử dụng hệ thống.</p>
       {error && <div className="auth-error" role="alert">{error}</div>}
       <form onSubmit={onSubmit}>
         <label htmlFor="fullName">Họ và tên</label>

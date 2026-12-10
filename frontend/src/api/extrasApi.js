@@ -20,6 +20,7 @@ export const utilityApi = {
   save: (payload) => api.put("/utilities/bills", payload).then((r) => r.data),
   remove: (params) => api.delete("/utilities/bills", { params }).then((r) => r.data),
   tariff: (params) => api.get("/utilities/tariffs", { params }).then((r) => r.data),
+  updateTariff: (payload) => api.put("/utilities/tariffs", payload).then((r) => r.data),
   meterRows: (params) => api.get("/utilities/meter-readings", { params }).then((r) => r.data),
   saveMeter: (payload) => api.put("/utilities/meter-readings", payload).then((r) => r.data),
 };

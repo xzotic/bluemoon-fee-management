@@ -7,11 +7,12 @@ import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ProfilePage from "./pages/ProfilePage";
-import ModulePlaceholder from "./pages/ModulePlaceholder";
 import ResidentsPage from "./pages/ResidentsPage";
 import FeeManagementPage from "./pages/FeeManagementPage";
 import StatisticsPage from "./pages/StatisticsPage";
 import ExtrasPage from "./pages/ExtrasPage";
+import AccountsPage from "./pages/AccountsPage";
+import DashboardPage from "./pages/DashboardPage";
 
 export default function App() {
   return (
@@ -22,7 +23,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* Everything below requires login and is shown inside the shared layout (sidebar + header). */}
+          {/* Everything below requires an approved account and is shown inside the shared layout (sidebar + header).
+              A pending or rejected account sees the waiting-for-approval screen instead (ProtectedRoute). */}
           <Route
             element={
               <ProtectedRoute>
@@ -30,6 +32,7 @@ export default function App() {
               </ProtectedRoute>
             }
           >
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
             {/* Member 2 – Residents & Apartments */}
@@ -38,9 +41,10 @@ export default function App() {
             <Route path="/statistics" element={<StatisticsPage />} />
             <Route path="/extras" element={<Navigate to="/extras/vehicles" replace />} />
             <Route path="/extras/:tab" element={<ExtrasPage />} />
+            <Route path="/accounts" element={<AccountsPage />} />
           </Route>
 
-          <Route path="*" element={<Navigate to="/profile" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
       </FeedbackProvider>

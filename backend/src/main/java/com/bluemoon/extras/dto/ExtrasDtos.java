@@ -123,7 +123,9 @@ public class ExtrasDtos {
             BigDecimal amount,
             Long collectionId,
             BigDecimal amountPaid,
-            String status
+            String status,
+            /** A later month already continues from this reading, so it can no longer change. */
+            boolean lockedByLaterMonth
     ) {}
 
     /** previousIndex is only used for a household's very first reading; later months continue from the last one. */
@@ -138,5 +140,20 @@ public class ExtrasDtos {
             @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "must look like 2026-11") String billingCycle,
             LocalDate dueDate,
             @NotEmpty @Valid List<MeterEntry> entries
+    ) {}
+
+    /** New price list of a metered utility. Tiers must start at 0 and follow on from each other; only the last is open-ended. */
+    public record TariffUpdateRequest(
+            @NotBlank @Size(max = 30) String utilityType,
+            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal vatPercent,
+            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal envFeePercent,
+            @Size(max = 255) String note,
+            @NotEmpty @Size(max = 20) @Valid List<TariffTierInput> tiers
+    ) {}
+
+    public record TariffTierInput(
+            @NotNull @DecimalMin("0") BigDecimal fromQty,
+            @DecimalMin("0") BigDecimal toQty,
+            @NotNull @DecimalMin("0") @DecimalMax("100000000") BigDecimal unitPrice
     ) {}
 }

@@ -36,11 +36,13 @@ public class AuthService {
         user.setFullName(req.fullName().trim());
         user.setEmail(req.email() != null && !req.email().isBlank() ? req.email().trim() : null);
         user.setPhone(req.phone() != null && !req.phone().isBlank() ? req.phone().trim() : null);
-        user.setRole("BQT_MEMBER");
+        // A new account can sign in but sees only the "waiting for approval" screen
+        // until another approved account accepts it (see AccountService).
+        user.setStatus(User.STATUS_PENDING);
         user.setActive(true);
 
         User saved = userRepository.save(user);
-        String token = jwtService.generateToken(saved.getUsername(), saved.getRole());
+        String token = jwtService.generateToken(saved.getUsername());
         return new AuthResponse(token, toProfile(saved));
     }
 
@@ -52,7 +54,7 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
 
-        String token = jwtService.generateToken(user.getUsername(), user.getRole());
+        String token = jwtService.generateToken(user.getUsername());
         return new AuthResponse(token, toProfile(user));
     }
 
@@ -88,6 +90,6 @@ public class AuthService {
     }
 
     private UserProfileResponse toProfile(User u) {
-        return new UserProfileResponse(u.getId(), u.getUsername(), u.getFullName(), u.getEmail(), u.getPhone(), u.getRole());
+        return new UserProfileResponse(u.getId(), u.getUsername(), u.getFullName(), u.getEmail(), u.getPhone(), u.getStatus());
     }
 }

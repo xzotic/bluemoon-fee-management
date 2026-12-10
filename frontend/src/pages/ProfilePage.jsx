@@ -5,7 +5,6 @@ import { useToast } from "../ui/feedback";
 import { PageHeader } from "../ui/components";
 import { box, btnPrimary, input, label } from "../ui/theme";
 
-const ROLE_LABELS = { BQT_ADMIN: "Quản trị viên" };
 
 function Field({ id, text, hint, children }) {
   return (
@@ -77,7 +76,7 @@ export default function ProfilePage() {
             <div>
               <div style={{ fontWeight: 600, fontSize: 16 }}>{name}</div>
               <div style={{ fontSize: 13, color: "#64748b" }}>
-                @{user?.username} · {ROLE_LABELS[user?.role] || user?.role}
+                @{user?.username} · Thành viên ban quản lý
               </div>
             </div>
           </div>

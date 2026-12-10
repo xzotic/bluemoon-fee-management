@@ -77,7 +77,8 @@ export default function FeeManagementPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { user } = useAuth();
-  const isAdmin = user?.role === "BQT_ADMIN";
+  // Every approved account may change data (ProtectedRoute only lets approved accounts reach this page).
+  const canEdit = user?.status === "APPROVED";
 
   const [tab, setTab] = useState("items");
   const [feeItems, setFeeItems] = useState([]);
@@ -371,7 +372,7 @@ export default function FeeManagementPage() {
       {/* ---------------- Fee items ---------------- */}
       {tab === "items" && (
         <>
-          {isAdmin ? (
+          {canEdit ? (
             <div style={box} className="no-print">
               <h3 style={{ marginTop: 0 }}>{editingItem ? `Sửa khoản thu: ${editingItem.name}` : "Tạo khoản thu mới"}</h3>
               <form onSubmit={submitItem}>
@@ -417,11 +418,7 @@ export default function FeeManagementPage() {
                 )}
               </form>
             </div>
-          ) : (
-            <div style={{ ...box, background: "#f8fafc", color: "#475569" }} className="no-print">
-              Chỉ quản trị viên (BQT_ADMIN) mới được tạo, sửa, xóa khoản thu.
-            </div>
-          )}
+          ) : null}
 
           <div style={box}>
             <ListHeader title={`Danh sách khoản thu (${feeItems.length})`} onExport={exportItems} />
@@ -445,7 +442,7 @@ export default function FeeManagementPage() {
                   <th style={th}>Hạn nộp</th>
                   <th style={{ ...th, ...right }}>Số hộ</th>
                   <th style={th}>Người tạo</th>
-                  {isAdmin && <th style={th} className="no-print">Thao tác</th>}
+                  {canEdit && <th style={th} className="no-print">Thao tác</th>}
                 </tr>
               </thead>
               <tbody>
@@ -467,7 +464,7 @@ export default function FeeManagementPage() {
                     <td style={td}>{f.dueDate || <span style={{ color: "#94a3b8" }}>Chưa đặt hạn</span>}</td>
                     <td style={{ ...td, ...right }}>{f.collectionCount}</td>
                     <td style={td}>{f.createdByName || "—"}</td>
-                    {isAdmin && (
+                    {canEdit && (
                       <td style={td} className="no-print">
                         {isManagedElsewhere(f) ? (
                           <span style={{ color: "#64748b", fontSize: 13 }}>Quản lý ở mục Dịch vụ</span>
@@ -484,7 +481,7 @@ export default function FeeManagementPage() {
                     )}
                   </tr>
                 ))}
-                {feeItems.length === 0 && <tr><td style={td} colSpan={isAdmin ? 9 : 8}>Chưa có khoản thu</td></tr>}
+                {feeItems.length === 0 && <tr><td style={td} colSpan={canEdit ? 9 : 8}>Chưa có khoản thu</td></tr>}
               </tbody>
             </table>
             <Pagination pager={itemPager} />
@@ -586,7 +583,7 @@ export default function FeeManagementPage() {
                         </button>
                       )}
                       <button style={btn} onClick={() => openPayments(c)}>Lần nộp</button>
-                      {isAdmin && Number(c.amountPaid) === 0 && (
+                      {canEdit && Number(c.amountPaid) === 0 && (
                         <button style={btnDanger} onClick={() => deleteCollection(c)}>Xóa</button>
                       )}
                     </td>
