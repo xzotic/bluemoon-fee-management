@@ -166,6 +166,19 @@ class FeeCollectionServiceTest {
     }
 
     @Test
+    void parkingFeeCannotBeAssignedByHand() {
+        FeeItem parking = fee("VOLUNTARY", "0");
+        parking.setCategory("PARKING");
+        when(itemRepo.findById(1L)).thenReturn(Optional.of(parking));
+        when(householdRepo.findByIdWithApartment(1L)).thenReturn(Optional.of(household(1, "P0501", "75")));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.create(new CollectionCreateRequest(1L, 1L, new BigDecimal("500000"), false), "admin"));
+        assertEquals(400, ex.getStatusCode().value());
+        verify(collectionRepo, times(0)).save(any());
+    }
+
+    @Test
     void voluntaryContributionWithoutAmountIsRejected() {
         when(itemRepo.findById(1L)).thenReturn(Optional.of(fee("VOLUNTARY", "0")));
         when(householdRepo.findByIdWithApartment(1L)).thenReturn(Optional.of(household(1L, "P0501", "75.00")));
@@ -196,7 +209,7 @@ class FeeCollectionServiceTest {
     @Test
     void paymentLargerThanRemainingBalanceIsRejected() {
         FeeCollection c = collection(fee("MANDATORY_AREA", "10000"), household(1L, "P0501", "75.00"), "1000", "400");
-        when(collectionRepo.findByIdWithDetails(5L)).thenReturn(Optional.of(c));
+        when(collectionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(c));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 service.pay(5L, new PaymentRequest(new BigDecimal("700"), null), "admin"));
@@ -207,7 +220,7 @@ class FeeCollectionServiceTest {
     @Test
     void partialThenFullPaymentMovesStatusFromPartialToPaid() {
         FeeCollection c = collection(fee("MANDATORY_AREA", "10000"), household(1L, "P0501", "75.00"), "1000", "0");
-        when(collectionRepo.findByIdWithDetails(5L)).thenReturn(Optional.of(c));
+        when(collectionRepo.findByIdForUpdate(5L)).thenReturn(Optional.of(c));
         when(collectionRepo.save(any(FeeCollection.class))).thenAnswer(inv -> inv.getArgument(0));
         when(paymentRepo.save(any(FeePayment.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -225,7 +238,7 @@ class FeeCollectionServiceTest {
 
     @Test
     void payingUnknownCollectionReturnsNotFound() {
-        when(collectionRepo.findByIdWithDetails(99L)).thenReturn(Optional.empty());
+        when(collectionRepo.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 service.pay(99L, new PaymentRequest(new BigDecimal("100"), null), "admin"));

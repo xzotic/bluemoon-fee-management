@@ -27,7 +27,7 @@ Package `com.bluemoon.extras` · URL `/api/v1/vehicles`, `/api/v1/vehicles/parki
 
 ## 3. API
 
-Đọc (GET): mọi tài khoản đã đăng nhập. Ghi (POST/PUT/DELETE): chỉ `BQT_ADMIN` (quy tắc thêm trong `SecurityConfig`).
+Mọi tài khoản đã được duyệt (`APPROVED`) đều đọc và ghi được; tài khoản đang chờ duyệt nhận `403`. Biểu giá điện/nước sửa được bằng `PUT /utilities/tariffs` (nút *Sửa biểu giá*).
 
 | Method | Path | Mô tả |
 |---|---|---|
@@ -69,7 +69,7 @@ UPDATE utility_tariffs SET unit_price = 3900 WHERE utility_type = 'ELECTRICITY' 
 
 ```mermaid
 sequenceDiagram
-    actor BQT as BQT_ADMIN
+    actor BQT as Thành viên BQT
     participant UI as ExtrasPage
     participant PC as ParkingFeeController
     participant PS as ParkingFeeService
@@ -124,8 +124,8 @@ classDiagram
 - `service/ParkingFeeService.java` – `tally()` gom xe theo hộ (giữ thứ tự tầng, phòng); `generate()` so với `fee_collections` hiện có để quyết định tạo mới / cập nhật / giữ nguyên / bỏ qua.
 - `service/UtilityBillService.java` – `list()` trả mọi hộ (để làm bảng nhập); `save()` bỏ qua dòng để trống hoặc bằng 0, báo lỗi nếu một hộ xuất hiện hai lần, cảnh báo (không báo lỗi) khi hộ đã nộp tiền mà số tiền bị đổi.
 - `controller/*` – chỉ nhận request, gọi service, trả `ResponseEntity`; `@Valid` kiểm tra DTO; `authentication.getName()` là người thao tác.
-- `SecurityConfig` – thêm 4 dòng: POST/PUT/PATCH/DELETE trên `/api/v1/vehicles/**` và `/api/v1/utilities/**` yêu cầu `BQT_ADMIN`.
-- Frontend: `api/extrasApi.js` dùng lại axios `api` của `authApi.js`; `pages/ExtrasPage.jsx` có 3 tab; nút ghi chỉ hiện khi `user.role === "BQT_ADMIN"`.
+- `SecurityConfig` – không cần quy tắc riêng: mọi endpoint ngoài `/api/v1/auth/**` yêu cầu tài khoản `APPROVED`.
+- Frontend: `api/extrasApi.js` dùng lại axios `api` của `authApi.js`; `pages/ExtrasPage.jsx` có 3 tab; nút ghi hiện cho mọi tài khoản đã duyệt.
 
 ## 6. Việc cần thống nhất với bạn khác (trước khi mở PR)
 
@@ -146,17 +146,17 @@ classDiagram
 
 **Xóa một xe thì phí tháng đã sinh có đổi không?** Không; chỉ lần sinh sau mới tính theo xe mới.
 
-**Vì sao chỉ BQT_ADMIN được ghi?** Theo quy ước nhóm: ai đăng nhập cũng xem được, chỉ admin sửa dữ liệu; thu tiền thì mọi thành viên làm được (qua module Người 3).
+**Sửa chỉ số tháng cũ khi tháng sau đã nhập thì sao?** Không được: chỉ số cũ của tháng sau lấy từ tháng này, sửa sẽ làm sai hóa đơn tháng sau. Muốn sửa, xóa tháng mới nhất trước (xóa cũng chỉ được từ tháng mới nhất trở về).
 
 **Vì sao `unit_price` của khoản gửi xe là 0?** Số tiền phụ thuộc loại xe và số xe của từng hộ, không có một đơn giá chung; số tiền thật nằm ở `fee_collections.amount_due`.
 
 ## 8. Kiểm thử thủ công (dùng dữ liệu mẫu)
 
-1. Đăng nhập `admin`. Tab *Phương tiện*: thấy 4 xe của hộ P0501 và P0502.
+1. Đăng nhập `admin`. Tab *Phương tiện*: hộ P0501 có 2 xe máy và 1 ô tô, P0502 có 1 xe máy (cùng khoảng 70 xe của các hộ khác).
 2. Đăng ký thêm 1 xe máy cho P0502; thử đăng ký lại cùng biển số: phải báo trùng.
-3. Tab *Phí gửi xe*: bảng cho P0501 = 1.340.000 đ, P0502 = 140.000 đ. Bấm sinh cho tháng 2026-12: "tạo 2 hộ". Bấm lần nữa: "giữ nguyên 2".
-4. Vào *Fees & Collection*, thu tiền một hộ rồi quay lại sinh lại: hộ đã nộp được giữ nguyên.
-5. Tab *Điện, nước, internet*: nhập số tiền cho P0501, lưu, rồi vào trang thu phí để nộp. Sửa lại số tiền sau khi đã nộp: có cảnh báo, số tiền không đổi.
-6. Đăng nhập `thukyc1` (BQT_MEMBER): chỉ xem được, không có nút ghi; gọi API ghi trực tiếp phải trả 403.
+3. Tab *Phí gửi xe*: bảng xem trước cho P0501 = 1.340.000 đ, P0502 = 140.000 đ. Dữ liệu mẫu đã có phí tháng 10 và 11; bấm sinh cho tháng 2026-12 sẽ tạo khoản thu cho mọi hộ có xe. Bấm lần nữa: các hộ đều "giữ nguyên".
+4. Vào *Khoản thu & Thu phí*, thu tiền một hộ rồi quay lại sinh lại: hộ đã nộp được giữ nguyên.
+5. Tab *Điện, nước, internet*, tháng 2026-12: chỉ số cũ đã điền sẵn từ tháng 11. Nhập chỉ số mới, lưu, rồi vào trang thu phí để nộp. Chọn tháng 2026-11: các dòng đã nộp tiền bị khóa. Sau khi lưu tháng 12, tháng 11 cũng bị khóa vì tháng 12 nối tiếp chỉ số.
+6. Đăng nhập `nguoimoi` (đang chờ duyệt): chỉ thấy màn hình chờ duyệt; gọi API trực tiếp phải trả 403.
 
 Chạy test: `cd backend && ./mvnw test` (lớp mới: `VehicleServiceTest`, `ParkingFeeServiceTest`, `UtilityBillServiceTest`).

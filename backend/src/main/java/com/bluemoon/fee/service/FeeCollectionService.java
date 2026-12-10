@@ -106,6 +106,12 @@ public class FeeCollectionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fee item not found"));
         Household household = householdRepository.findByIdWithApartment(req.householdId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+        if (!FeeItemService.CATEGORIES.contains(fee.getCategory())) {
+            // Parking, electricity, water and internet amounts come from vehicles and bills (v2.0 screens),
+            // never from an amount typed here.
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This fee is billed from the Services screens (vehicles, utilities), not assigned by hand");
+        }
         if (collectionRepository.existsByFeeItemIdAndHouseholdId(req.feeItemId(), req.householdId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This household already has this fee");
         }
@@ -154,7 +160,8 @@ public class FeeCollectionService {
     /** Record a payment (full or partial). Every payment is kept as its own history row. */
     @Transactional
     public CollectionResponse pay(Long collectionId, PaymentRequest req, String username) {
-        FeeCollection c = findCollection(collectionId);
+        FeeCollection c = collectionRepository.findByIdForUpdate(collectionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Collection not found"));
         applyPayment(c, req.amount(), blankToNull(req.note()), username);
         return toResponse(c, userDirectory.namesOf(Collections.singletonList(c.getCollectedBy())));
     }

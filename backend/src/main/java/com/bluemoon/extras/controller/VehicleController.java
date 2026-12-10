@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Vehicles of households. Create/update/delete are BQT_ADMIN only (rule in SecurityConfig). */
+/** Vehicles of households. */
 @RestController
 @RequestMapping("/api/v1/vehicles")
 public class VehicleController {

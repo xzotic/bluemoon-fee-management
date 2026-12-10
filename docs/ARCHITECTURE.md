@@ -51,7 +51,7 @@ erDiagram
         varchar full_name
         varchar email UK
         varchar phone
-        varchar role
+        varchar status
         boolean is_active
         timestamp created_at
         timestamp updated_at
@@ -156,16 +156,17 @@ erDiagram
 
 ## 4. Access control
 
-The assignment statement does not define separate roles: every Management Board (BQT) member signs in and uses the system. We add one rule on top of it:
+There are no separate roles: every approved account can use every feature. New accounts must be accepted first.
 
-| Action | Who |
+| Account status | What it can do |
 |---|---|
-| Create, edit, delete apartments, households, residents and residency changes (`POST/PUT/PATCH/DELETE /api/v1/apartments|households|residents/**`) | `BQT_ADMIN` only |
-| Create, edit, delete vehicles; generate/delete parking fees; save or delete electricity, water and internet bills and meter readings (`POST/PUT/PATCH/DELETE /api/v1/vehicles/**`, `/api/v1/utilities/**`) | `BQT_ADMIN` only |
-| Create, edit, delete fee items (`POST/PUT/PATCH/DELETE /api/v1/fee-items/**`), generate collections, delete a fee collection (`DELETE /api/v1/fee-collections/**`) | `BQT_ADMIN` only (enforced in `SecurityConfig`, others get `403`) |
-| Everything else (view fees and residents, record payments, residents, statistics, own profile) | any signed-in user |
+| `PENDING` (just registered) | Sign in, see and edit its own profile (`/api/v1/auth/**`). Every other endpoint returns `403`, and the frontend shows the waiting-for-approval screen. |
+| `APPROVED` | Everything: residents, fees and payments, statistics, v2.0 services, and the account review screen (`/api/v1/accounts`). |
+| `REJECTED` | Same as `PENDING`; the screen says the account was refused. An approved account can approve it again later. |
 
-New accounts get `BQT_MEMBER`; the seed account `admin` is `BQT_ADMIN`. Keep fee-item URLs under `/api/v1/fee-items` so the rule applies. In the frontend, hide the create/edit/delete buttons when `user.role !== "BQT_ADMIN"`.
+Any approved account can approve or reject the others (`POST /api/v1/accounts/{id}/approve|reject`). Nobody can review their own account, and the last approved account cannot be locked, so the board can never lock itself out. The JWT filter reads the status from the database on every request, so a decision takes effect at once, even for tokens that are already issued. In the frontend, `ProtectedRoute` shows `PendingApprovalPage` instead of the app while `user.status !== "APPROVED"`.
+
+The seed accounts `admin` and `thukyc1` are approved; `nguoimoi` is pending, to demonstrate the flow. For a database created before this change, run `database/migrations/2026-12-10-account-approval.sql`.
 
 ## 5. Key business rules
 

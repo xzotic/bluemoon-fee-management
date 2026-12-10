@@ -14,7 +14,7 @@ class JwtServiceTest {
     @Test
     void generatedTokenContainsUsernameAndIsValid() {
         JwtService jwt = new JwtService(SECRET, 60_000);
-        String token = jwt.generateToken("admin", "BQT_ADMIN");
+        String token = jwt.generateToken("admin");
 
         assertEquals("admin", jwt.extractUsername(token));
         assertTrue(jwt.isTokenValid(token, "admin"));
@@ -23,7 +23,7 @@ class JwtServiceTest {
     @Test
     void tokenIsInvalidForAnotherUsername() {
         JwtService jwt = new JwtService(SECRET, 60_000);
-        String token = jwt.generateToken("admin", "BQT_ADMIN");
+        String token = jwt.generateToken("admin");
 
         assertFalse(jwt.isTokenValid(token, "someone-else"));
     }
@@ -32,7 +32,7 @@ class JwtServiceTest {
     void tokenSignedWithAnotherSecretIsRejected() {
         JwtService issuer = new JwtService(SECRET, 60_000);
         JwtService other = new JwtService("a-completely-different-secret-with-32-chars!!", 60_000);
-        String token = issuer.generateToken("admin", "BQT_ADMIN");
+        String token = issuer.generateToken("admin");
 
         assertThrows(Exception.class, () -> other.extractUsername(token));
     }
@@ -40,7 +40,7 @@ class JwtServiceTest {
     @Test
     void expiredTokenIsRejected() {
         JwtService jwt = new JwtService(SECRET, -1_000);
-        String token = jwt.generateToken("admin", "BQT_ADMIN");
+        String token = jwt.generateToken("admin");
 
         assertThrows(Exception.class, () -> jwt.extractUsername(token));
     }

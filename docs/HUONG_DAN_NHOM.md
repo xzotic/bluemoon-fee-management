@@ -29,7 +29,7 @@ Spring Boot 4 (Java 21) + Spring Security + JPA, JWT, ReactJS 18 + Vite + Axios,
 - `database/schema.sql` đã có sẵn các bảng: `users`, `apartments`, `households`, `residents`, `fee_items`, `fee_collections`, và `seed.sql` có dữ liệu mẫu (tài khoản `admin` / `Admin@123`).
 
 Các giá trị đang dùng trong dữ liệu mẫu (hãy dùng nhất quán, đừng tự đặt tên khác):
-- `users.role`: `BQT_ADMIN`, `BQT_MEMBER`
+- `users.status`: `PENDING` (mới đăng ký), `APPROVED` (dùng được mọi chức năng), `REJECTED`
 - `apartments.apartment_type`: `RESIDENTIAL`, `KIOT`
 - `residents.residency_status`: `THUONG_TRU`, `TAM_TRU` (thêm `TAM_VANG` nếu cần)
 - `fee_items.category`: `SERVICE`, `MANAGEMENT`, `CONTRIBUTION`
@@ -45,7 +45,7 @@ Các giá trị đang dùng trong dữ liệu mẫu (hãy dùng nhất quán, đ
 ### A5. Quy ước code (bắt buộc để ghép được với nhau)
 - **Backend:** mỗi module một package `com.bluemoon.<module>` với các lớp con `controller / service / repository / entity / dto`, theo đúng mẫu của `com.bluemoon.auth`. URL dạng `/api/v1/<module>` (ví dụ `/api/v1/households`). Kiểm tra dữ liệu vào bằng `@Valid` như trong `AuthDtos.java`.
 - **Lưu ý package:** Spring chỉ quét package chứa class main. Class main là `com.bluemoon.BluemoonApplication` (nằm ở package gốc nên quét được mọi module). Đừng di chuyển nó.
-- **Quyền truy cập:** mọi endpoint (trừ login/register) cần JWT. Riêng **tạo/sửa/xóa khoản thu chỉ `BQT_ADMIN` được làm** (đề bài không nêu phân quyền nên đây là quy ước của nhóm). Quy tắc này đã cấu hình sẵn trong `SecurityConfig` cho URL `/api/v1/fee-items/**`, vì vậy Người 3 phải đặt đúng URL này; frontend ẩn nút thêm/sửa/xóa khi `user.role !== "BQT_ADMIN"`. Xem khoản thu và ghi nhận nộp tiền thì mọi tài khoản đã đăng nhập đều làm được. Lấy username đang đăng nhập bằng `authentication.getName()`.
+- **Quyền truy cập:** mọi endpoint (trừ login/register) cần JWT. Không phân quyền theo vai trò: mọi tài khoản **đã được duyệt** (`APPROVED`) dùng được mọi chức năng. Tài khoản mới đăng ký ở trạng thái `PENDING` cho tới khi một tài khoản đã duyệt chấp nhận (trang *Duyệt tài khoản*); trong thời gian đó chỉ gọi được `/api/v1/auth/**` và frontend hiện màn hình chờ duyệt. Lấy username đang đăng nhập bằng `authentication.getName()`.
 - **Database:** sửa/thêm bảng trong `database/schema.sql` (và dữ liệu mẫu trong `seed.sql`). Entity phải khớp **chính xác** tên cột và kiểu dữ liệu vì backend đang để `ddl-auto=validate`. Khi đổi schema phải báo cả nhóm trong Pull Request để mọi người reset DB (lệnh trong README, mục Contributing).
 - **Frontend:** thêm file API trong `src/api/` và **dùng lại** đối tượng axios `api` export từ `authApi.js` (đã tự gắn token). Trang đặt trong `src/pages/`, thêm route trong `App.jsx` và bọc bằng `<ProtectedRoute>`.
 - **Không bao giờ commit:** `application-local.properties`, file `.env`, mật khẩu, `node_modules/`, `target/`.
@@ -88,7 +88,7 @@ Mô tả chức năng, use case, sơ đồ lớp, sơ đồ tuần tự cho lu�
 **Mục tiêu:** BQT tạo khoản thu, hệ thống sinh danh sách phải nộp cho từng hộ, ghi nhận việc nộp tiền.
 **Bảng đã có:** `fee_items` (có `due_date`), `fee_collections` (unique theo khoản+hộ), `fee_payments`.
 **Cần làm:**
-- Tạo/sửa/xóa khoản thu (**chỉ BQT_ADMIN**, URL `/api/v1/fee-items`): phí dịch vụ và phí quản lý (bắt buộc, **số tiền = đơn giá × diện tích căn hộ**, theo tháng) và quỹ đóng góp (tự nguyện, theo đợt, hộ tự nhập số tiền).
+- Tạo/sửa/xóa khoản thu (URL `/api/v1/fee-items`): phí dịch vụ và phí quản lý (bắt buộc, **số tiền = đơn giá × diện tích căn hộ**, theo tháng) và quỹ đóng góp (tự nguyện, theo đợt, hộ tự nhập số tiền).
 - Sau khi tạo khoản thu bắt buộc, bấm “Sinh danh sách” (`POST /fee-items/{id}/generate-collections`) để sinh `fee_collections` cho từng hộ với `amount_due` đã tính; hộ đã có thì bỏ qua. Mỗi lần nộp tiền được lưu ở bảng `fee_payments` (đã làm xong, xem `com.bluemoon.fee`).
 - Thu phí theo hộ: ghi nhận số tiền đã nộp, ngày nộp, người thu (`collected_by` là user đang đăng nhập), cập nhật trạng thái.
 - Xem lịch sử nộp tiền của một hộ; tra cứu khoản thu theo tên/kỳ/loại.

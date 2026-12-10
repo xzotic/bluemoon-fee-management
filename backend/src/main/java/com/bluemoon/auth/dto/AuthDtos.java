@@ -36,7 +36,20 @@ public class AuthDtos {
         String fullName,
         String email,
         String phone,
-        String role
+        String status
+    ) {}
+
+    /** One account as listed on the account review screen. */
+    public record AccountResponse(
+        Long id,
+        String username,
+        String fullName,
+        String email,
+        String phone,
+        String status,
+        java.time.Instant createdAt,
+        String reviewedByName,
+        java.time.Instant reviewedAt
     ) {}
 
     public record AuthResponse(

@@ -1,5 +1,5 @@
 import React from 'react';
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { authApi } from "../api/authApi";
 
 const AuthContext = createContext(null);
@@ -21,6 +21,22 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  // Reload the profile, e.g. to see whether the account has been approved in the meantime.
+  const refresh = useCallback(async () => {
+    const profile = await authApi.me();
+    setUser(profile);
+    return profile;
+  }, []);
+
+  // A 403 from the API means the account's approval changed while signed in (see authApi.js).
+  useEffect(() => {
+    const onForbidden = () => {
+      if (localStorage.getItem("bluemoon_token")) refresh().catch(() => {});
+    };
+    window.addEventListener("bluemoon:forbidden", onForbidden);
+    return () => window.removeEventListener("bluemoon:forbidden", onForbidden);
+  }, [refresh]);
+
   const handleAuthSuccess = (data) => {
     localStorage.setItem("bluemoon_token", data.token);
     setUser(data.user);
@@ -36,7 +52,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, login, register, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

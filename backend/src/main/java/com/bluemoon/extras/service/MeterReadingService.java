@@ -3,6 +3,7 @@ package com.bluemoon.extras.service;
 import com.bluemoon.extras.dto.ExtrasDtos.*;
 import com.bluemoon.extras.entity.MeterReading;
 import com.bluemoon.extras.entity.UtilitySetting;
+import com.bluemoon.extras.entity.UtilityTariff;
 import com.bluemoon.extras.repository.MeterReadingRepository;
 import com.bluemoon.extras.repository.UtilitySettingRepository;
 import com.bluemoon.extras.repository.UtilityTariffRepository;
@@ -80,6 +81,7 @@ public class MeterReadingService {
 
         Map<Long, MeterReading> thisMonth = byHousehold(readingRepository.findByUtilityTypeAndBillingCycle(type, cycle));
         Map<Long, MeterReading> before = lastReadingBefore(type, cycle);
+        Set<Long> later = householdsWithLaterReading(type, cycle);
         FeeItem fee = feeItems.find(type, cycle);
         Map<Long, FeeCollection> collections = fee == null ? Map.of() : collectionsByHousehold(fee);
 
@@ -100,7 +102,8 @@ public class MeterReadingService {
                     now == null ? null : now.getAmount(),
                     c == null ? null : c.getId(),
                     c == null ? null : c.getAmountPaid(),
-                    c == null ? null : c.getStatus());
+                    c == null ? null : c.getStatus(),
+                    later.contains(h.getId()));
         }).toList();
     }
 
@@ -135,6 +138,7 @@ public class MeterReadingService {
                 .collect(Collectors.toMap(Household::getId, h -> h));
         Map<Long, MeterReading> thisMonth = byHousehold(readingRepository.findByUtilityTypeAndBillingCycle(type, cycle));
         Map<Long, MeterReading> before = lastReadingBefore(type, cycle);
+        Set<Long> later = householdsWithLaterReading(type, cycle);
         FeeItem fee = feeItems.find(type, cycle);
         Map<Long, FeeCollection> collections = fee == null ? Map.of() : collectionsByHousehold(fee);
 
@@ -152,6 +156,11 @@ public class MeterReadingService {
             FeeCollection collection = collections.get(h.getId());
             if (collection != null && collection.getAmountPaid().signum() > 0) {
                 warnings.add(room + ": đã có thanh toán nên không đổi được chỉ số");
+                continue;
+            }
+            if (later.contains(h.getId())) {
+                // The next month started from this index; changing it would leave that month's bill wrong.
+                warnings.add(room + ": tháng sau đã có chỉ số nên không đổi được chỉ số tháng này");
                 continue;
             }
 
@@ -203,6 +212,27 @@ public class MeterReadingService {
                 saved.created(), saved.updated(), saved.unchanged(), allWarnings);
     }
 
+    /**
+     * Deletes one month's bills of a utility and, for electricity and water, that month's readings, in one
+     * transaction. Refused while a later month continues from these readings.
+     */
+    @Transactional
+    public DeleteFeeResult deleteBills(String utilityType, String billingCycle) {
+        String type = ExtraFeeRules.utilityType(utilityType);
+        String cycle = ExtraFeeRules.billingCycle(billingCycle);
+        if (METERED.contains(type)) {
+            Set<Long> thisMonth = byHousehold(readingRepository.findByUtilityTypeAndBillingCycle(type, cycle)).keySet();
+            boolean continued = householdsWithLaterReading(type, cycle).stream().anyMatch(thisMonth::contains);
+            if (continued) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Không thể xóa: tháng sau đã có chỉ số nối tiếp tháng này. Hãy xóa tháng mới nhất trước.");
+            }
+        }
+        DeleteFeeResult result = utilityBillService.delete(type, cycle);
+        clearIfMetered(type, cycle);
+        return result;
+    }
+
     /** Called after a month's bills were deleted, so its readings do not linger as "last month's index". */
     @Transactional
     public void clearIfMetered(String utilityType, String billingCycle) {
@@ -219,6 +249,64 @@ public class MeterReadingService {
                     "Loại này không tính theo chỉ số, hãy nhập số tiền trực tiếp");
         }
         return type;
+    }
+
+    /**
+     * Replaces the price list of electricity or water. Bills already saved keep their amount; the new prices
+     * apply the next time readings are saved.
+     */
+    @Transactional
+    public TariffView updateTariff(TariffUpdateRequest req) {
+        String type = meteredType(req.utilityType());
+        UtilitySetting setting = settingRepository.findById(type).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Chưa có biểu giá cho loại này"));
+
+        List<TariffTierInput> tiers = req.tiers();
+        for (int i = 0; i < tiers.size(); i++) {
+            TariffTierInput t = tiers.get(i);
+            int no = i + 1;
+            boolean last = i == tiers.size() - 1;
+            BigDecimal expectedFrom = i == 0 ? BigDecimal.ZERO : tiers.get(i - 1).toQty();
+            if (t.fromQty().compareTo(expectedFrom) != 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Bậc " + no + " phải bắt đầu từ " + expectedFrom.stripTrailingZeros().toPlainString());
+            }
+            if (!last && t.toQty() == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chỉ bậc cuối cùng được để trống \"đến\"");
+            }
+            if (t.toQty() != null && t.toQty().compareTo(t.fromQty()) <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bậc " + no + ": \"đến\" phải lớn hơn \"từ\"");
+            }
+        }
+
+        setting.setVatPercent(req.vatPercent());
+        setting.setEnvFeePercent(req.envFeePercent());
+        setting.setNote(req.note() == null || req.note().isBlank() ? null : req.note().trim());
+        settingRepository.save(setting);
+
+        // Delete first and flush: (utility_type, tier_no) is unique, and Hibernate would otherwise insert first.
+        tariffRepository.deleteAll(tariffRepository.findByUtilityTypeOrderByTierNo(type));
+        tariffRepository.flush();
+        List<UtilityTariff> rows = new ArrayList<>();
+        for (int i = 0; i < tiers.size(); i++) {
+            UtilityTariff t = new UtilityTariff();
+            t.setUtilityType(type);
+            t.setTierNo(i + 1);
+            t.setFromQty(tiers.get(i).fromQty());
+            t.setToQty(tiers.get(i).toQty());
+            t.setUnitPrice(tiers.get(i).unitPrice());
+            rows.add(t);
+        }
+        tariffRepository.saveAll(rows);
+        return tariff(type);
+    }
+
+    private Set<Long> householdsWithLaterReading(String type, String cycle) {
+        Set<Long> ids = new HashSet<>();
+        for (MeterReading r : readingRepository.findByUtilityTypeAndBillingCycleGreaterThan(type, cycle)) {
+            ids.add(r.getHouseholdId());
+        }
+        return ids;
     }
 
     private Map<Long, MeterReading> byHousehold(List<MeterReading> readings) {

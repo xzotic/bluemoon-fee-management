@@ -241,6 +241,18 @@ table tbody tr:hover { background: #f8fafc; }
 .auth-side .brand { padding: 0; }
 .auth-moon { z-index: 0; position: absolute; right: -90px; bottom: -90px; width: 420px; height: 420px; color: var(--night-2); }
 .auth-pitch { position: relative; z-index: 1; max-width: 340px; }
+/* Night skyline between the logo and the text */
+.auth-art { position: relative; z-index: 1; display: block; width: 100%; max-width: 360px; margin: 28px auto 28px 0; }
+.auth-sky { position: absolute; top: 26px; right: 30px; z-index: 0; width: 150px; height: 140px; }
+.auth-sky .moon { fill: var(--moon); filter: drop-shadow(0 0 10px rgba(242, 212, 138, .45)); }
+.auth-sky .sparkle { fill: #fff; opacity: .85; animation: twinkle 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .auth-sky .sparkle { animation: none; } }
+.auth-art .win { fill: #22386b; }
+.auth-art .win.lit { fill: var(--moon); opacity: .85; }
+.auth-art .star { fill: #fff; opacity: .7; animation: twinkle 3.5s ease-in-out infinite; }
+.auth-art .beacon { fill: #f87171; animation: twinkle 2s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .auth-art .star, .auth-art .beacon { animation: none; } }
 .auth-pitch h1 { font-size: 30px; margin-bottom: 12px; color: #fff; }
 .auth-pitch p { margin: 0; color: #aab6c8; }
 .auth-main { display: grid; place-items: center; padding: 32px; }
@@ -254,6 +266,36 @@ table tbody tr:hover { background: #f8fafc; }
   background: #fef2f2; color: #991b1b;
 }
 .auth-alt { margin: 20px 0 0; color: var(--muted); }
+.auth-note {
+  margin: 14px 0 0; padding: 10px 12px;
+  border: 1px solid #bfdbfe; border-radius: var(--radius);
+  background: #eff6ff; color: #1e3a8a;
+}
+
+/* Waiting-for-approval screen */
+.pending-status {
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 6px 0 16px; padding: 4px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+}
+.pending-status.pending { background: #fffbeb; color: #b45309; }
+.pending-status.rejected { background: #fef2f2; color: #b91c1c; }
+.pending-status .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pending-status.pending .dot { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+.pending-facts { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #f8fafc; font-size: 14px; }
+.pending-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.pending-facts span { color: var(--muted); }
+.pending-actions { display: flex; gap: 10px; margin-top: 18px; }
+.pending-actions button { flex: 1; padding: 10px 14px; }
+.pending-hint { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+
+/* Pending-accounts count next to a menu item */
+.nav-count {
+  margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px;
+  background: var(--moon); color: var(--night); font-size: 11.5px; font-weight: 700; text-align: center;
+}
+.shell.collapsed .nav-count { position: absolute; top: 3px; right: 10px; min-width: 0; padding: 0 5px; font-size: 10px; }
 
 /* ------------------------------------------------------------- Shared UI */
 .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 16px; background: #e6ebf4; border-radius: 10px; }
@@ -345,6 +387,8 @@ table td:has(> button) { white-space: nowrap; }
 
   .auth { grid-template-columns: 1fr; }
   .auth-side { min-height: 220px; padding: 28px; }
+  .auth-art { display: none; } /* the panel is only a short banner on phones */
+  .auth-sky { top: 16px; right: 16px; width: 96px; height: 90px; }
   .auth-moon { width: 260px; height: 260px; right: -60px; bottom: -70px; }
 }
 

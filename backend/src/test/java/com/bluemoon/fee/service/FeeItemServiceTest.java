@@ -135,4 +135,49 @@ class FeeItemServiceTest {
 
         assertEquals(404, statusOf(ex));
     }
+
+    private FeeItemRequest withCycle(String category, String price, String cycle) {
+        String type = category.equals("CONTRIBUTION") ? "VOLUNTARY" : "MANDATORY_AREA";
+        return new FeeItemRequest("Fee", category, type, new BigDecimal(price), cycle, null, null);
+    }
+
+    @Test
+    void secondServiceFeeForTheSameMonthIsRejected() {
+        when(itemRepo.existsForCycle("SERVICE", "2026-12", null)).thenReturn(true);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                service.create(withCycle("SERVICE", "8000", "2026-12"), "admin"));
+        assertEquals(409, statusOf(ex));
+    }
+
+    @Test
+    void editingAFeeDoesNotCountItselfAsADuplicate() {
+        FeeItem existing = existingServiceFee("8000");
+        existing.setBillingCycle("2026-12");
+        when(itemRepo.findById(7L)).thenReturn(Optional.of(existing));
+        when(itemRepo.existsForCycle("SERVICE", "2026-12", 7L)).thenReturn(false);
+        when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertEquals("2026-12", service.update(7L, withCycle("SERVICE", "8000", "2026-12")).billingCycle());
+    }
+
+    @Test
+    void monthlyFeeNeedsItsBillingMonth() {
+        assertEquals(400, statusOf(assertThrows(ResponseStatusException.class, () ->
+                service.create(withCycle("MANAGEMENT", "7000", null), "admin"))));
+        assertEquals(400, statusOf(assertThrows(ResponseStatusException.class, () ->
+                service.create(withCycle("MANAGEMENT", "7000", "Tháng 12"), "admin"))));
+        assertEquals(400, statusOf(assertThrows(ResponseStatusException.class, () ->
+                service.create(withCycle("MANAGEMENT", "7000", "2026-13"), "admin"))));
+    }
+
+    @Test
+    void contributionRoundMayNameAQuarterOrHaveNoCycle() {
+        when(itemRepo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertEquals("2026-Q4", service.create(withCycle("CONTRIBUTION", "0", "2026-q4"), "admin").billingCycle());
+        assertEquals(null, service.create(withCycle("CONTRIBUTION", "0", ""), "admin").billingCycle());
+        assertEquals(400, statusOf(assertThrows(ResponseStatusException.class, () ->
+                service.create(withCycle("CONTRIBUTION", "0", "đợt 2"), "admin"))));
+    }
 }

@@ -11,9 +11,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.bluemoon.extras.dto.ExtrasDtos.DeleteFeeResult;
 import com.bluemoon.extras.dto.ExtrasDtos.MeterEntry;
 import com.bluemoon.extras.dto.ExtrasDtos.MeterRow;
 import com.bluemoon.extras.dto.ExtrasDtos.MeterSaveRequest;
+import com.bluemoon.extras.dto.ExtrasDtos.TariffTierInput;
+import com.bluemoon.extras.dto.ExtrasDtos.TariffUpdateRequest;
 import com.bluemoon.extras.dto.ExtrasDtos.UtilitySaveRequest;
 import com.bluemoon.extras.dto.ExtrasDtos.UtilitySaveResult;
 import com.bluemoon.extras.entity.MeterReading;
@@ -265,5 +268,92 @@ class MeterReadingServiceTest {
 
         verify(readingRepo).deleteByUtilityTypeAndBillingCycle("ELECTRICITY", "2026-12");
         verify(readingRepo, never()).deleteByUtilityTypeAndBillingCycle("INTERNET", "2026-12");
+    }
+
+    @Test
+    void leavesAMonthThatALaterMonthContinuesUntouched() {
+        when(readingRepo.findByUtilityTypeAndBillingCycleGreaterThan("ELECTRICITY", "2026-12"))
+                .thenReturn(List.of(reading(1, "2027-01", "1300", "1400")));
+
+        UtilitySaveResult result = service.save(
+                request("ELECTRICITY", entry(1, "1000", "1250"), entry(2, "500", "600")), "admin");
+
+        assertEquals(1, savedReadings.size()); // only household 2
+        assertEquals(2L, savedReadings.get(0).getHouseholdId());
+        assertTrue(result.warnings().stream().anyMatch(w -> w.startsWith("P0501")));
+    }
+
+    @Test
+    void sheetMarksReadingsThatALaterMonthContinues() {
+        when(readingRepo.findByUtilityTypeAndBillingCycleGreaterThan("ELECTRICITY", "2026-12"))
+                .thenReturn(List.of(reading(1, "2027-01", "1300", "1400")));
+
+        List<MeterRow> rows = service.list("ELECTRICITY", "2026-12");
+
+        assertTrue(rows.get(0).lockedByLaterMonth());
+        assertFalse(rows.get(1).lockedByLaterMonth());
+    }
+
+    @Test
+    void refusesToDeleteAMonthThatALaterMonthContinues() {
+        when(readingRepo.findByUtilityTypeAndBillingCycle("ELECTRICITY", "2026-12"))
+                .thenReturn(List.of(reading(1, "2026-12", "1000", "1300")));
+        when(readingRepo.findByUtilityTypeAndBillingCycleGreaterThan("ELECTRICITY", "2026-12"))
+                .thenReturn(List.of(reading(1, "2027-01", "1300", "1400")));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> service.deleteBills("ELECTRICITY", "2026-12"));
+        assertEquals(409, ex.getStatusCode().value());
+        verify(billService, never()).delete(any(), any());
+        verify(readingRepo, never()).deleteByUtilityTypeAndBillingCycle(any(), any());
+    }
+
+    @Test
+    void deletingBillsAlsoRemovesThatMonthsReadings() {
+        DeleteFeeResult deleted = new DeleteFeeResult(8L, "Tiền điện tháng 12/2026", 2);
+        when(billService.delete("ELECTRICITY", "2026-12")).thenReturn(deleted);
+
+        assertEquals(deleted, service.deleteBills("electricity", "2026-12"));
+        verify(readingRepo).deleteByUtilityTypeAndBillingCycle("ELECTRICITY", "2026-12");
+    }
+
+    private TariffTierInput input(String from, String to, String price) {
+        return new TariffTierInput(new BigDecimal(from), to == null ? null : new BigDecimal(to), new BigDecimal(price));
+    }
+
+    @Test
+    void tariffWithAGapBetweenTiersIsRejected() {
+        TariffUpdateRequest req = new TariffUpdateRequest("ELECTRICITY", new BigDecimal("10"), BigDecimal.ZERO, null,
+                List.of(input("0", "100", "2000"), input("150", null, "3000")));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.updateTariff(req));
+        assertEquals(400, ex.getStatusCode().value());
+        verify(tariffRepo, never()).saveAll(any());
+    }
+
+    @Test
+    void onlyTheLastTierMayBeOpenEnded() {
+        TariffUpdateRequest req = new TariffUpdateRequest("ELECTRICITY", new BigDecimal("10"), BigDecimal.ZERO, null,
+                List.of(input("0", null, "2000"), input("100", null, "3000")));
+
+        assertThrows(ResponseStatusException.class, () -> service.updateTariff(req));
+        verify(tariffRepo, never()).saveAll(any());
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void validTariffReplacesTheTiersAndVat() {
+        TariffUpdateRequest req = new TariffUpdateRequest("ELECTRICITY", new BigDecimal("10"), BigDecimal.ZERO, "VAT 10%",
+                List.of(input("0", "100", "2000"), input("100", null, "3000")));
+
+        service.updateTariff(req);
+
+        verify(tariffRepo).flush(); // old tiers are gone before the new ones are inserted
+        ArgumentCaptor<List<UtilityTariff>> saved = ArgumentCaptor.forClass(List.class);
+        verify(tariffRepo).saveAll(saved.capture());
+        assertEquals(2, saved.getValue().size());
+        assertEquals(2, saved.getValue().get(1).getTierNo());
+        assertNull(saved.getValue().get(1).getToQty());
+        assertMoney("10", settingRepo.findById("ELECTRICITY").orElseThrow().getVatPercent());
     }
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import PendingApprovalPage from "../pages/PendingApprovalPage";
 
 export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -10,6 +11,10 @@ export default function ProtectedRoute({ children }) {
   }
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+  // Until another member accepts the account, this screen replaces the whole application.
+  if (user.status !== "APPROVED") {
+    return <PendingApprovalPage />;
   }
   return children;
 }

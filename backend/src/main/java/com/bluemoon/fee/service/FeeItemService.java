@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 @Service
 public class FeeItemService {
@@ -26,6 +27,10 @@ public class FeeItemService {
     static final BigDecimal SERVICE_MIN = new BigDecimal("2500");
     static final BigDecimal SERVICE_MAX = new BigDecimal("16500");
     static final BigDecimal MANAGEMENT_MIN = new BigDecimal("7000");
+
+    // Monthly fees are billed per month ("2026-12"); a contribution round may name a month, a quarter or a year.
+    private static final Pattern MONTH = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
+    private static final Pattern ROUND = Pattern.compile("\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?");
 
     private final FeeItemRepository feeItemRepository;
     private final FeeCollectionRepository collectionRepository;
@@ -69,6 +74,7 @@ public class FeeItemService {
         String category = req.category().trim().toUpperCase();
         String billingType = req.billingType().trim().toUpperCase();
         validate(category, billingType, req.unitPrice());
+        checkCycle(category, req.billingCycle(), null);
 
         FeeItem f = new FeeItem();
         f.setCategory(category);
@@ -86,6 +92,7 @@ public class FeeItemService {
         String category = req.category().trim().toUpperCase();
         String billingType = req.billingType().trim().toUpperCase();
         validate(category, billingType, req.unitPrice());
+        checkCycle(category, req.billingCycle(), id);
 
         long count = collectionRepository.countByFeeItemId(id);
         boolean billingChanged = !f.getCategory().equals(category)
@@ -142,9 +149,33 @@ public class FeeItemService {
         }
     }
 
+    /**
+     * Service and management fees need their billing month, so statistics, the payment notice and the duplicate
+     * check can find them, and there can be only one of each per month: a second one would bill every household twice.
+     */
+    private void checkCycle(String category, String rawCycle, Long excludeId) {
+        String cycle = blankToNull(rawCycle);
+        boolean contribution = category.equals("CONTRIBUTION");
+        if (!contribution) {
+            if (cycle == null || !MONTH.matcher(cycle).matches()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Kỳ thu của phí dịch vụ và phí quản lý phải là một tháng, dạng 2026-12");
+            }
+            if (feeItemRepository.existsForCycle(category, cycle, excludeId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Đã có " + (category.equals("SERVICE") ? "phí dịch vụ" : "phí quản lý") + " cho kỳ " + cycle
+                                + ". Mỗi tháng chỉ có một khoản, nếu không các hộ sẽ bị thu hai lần.");
+            }
+        } else if (cycle != null && !ROUND.matcher(cycle.toUpperCase()).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Kỳ thu của đợt đóng góp phải có dạng 2026-12, 2026-Q4 hoặc 2026");
+        }
+    }
+
     private void applyEditable(FeeItem f, FeeItemRequest req) {
         f.setName(req.name().trim());
-        f.setBillingCycle(blankToNull(req.billingCycle()));
+        String cycle = blankToNull(req.billingCycle());
+        f.setBillingCycle(cycle == null ? null : cycle.toUpperCase()); // "2026-q4" -> "2026-Q4"
         f.setDescription(blankToNull(req.description()));
         f.setDueDate(req.dueDate());
     }

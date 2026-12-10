@@ -1,5 +1,6 @@
 package com.bluemoon.auth.config;
 
+import com.bluemoon.auth.entity.User;
 import com.bluemoon.auth.repository.UserRepository;
 import com.bluemoon.auth.security.JwtService;
 import jakarta.servlet.FilterChain;
@@ -62,7 +63,9 @@ public class SecurityConfig {
                                     var auth = new UsernamePasswordAuthenticationToken(
                                             user.getUsername(),
                                             null,
-                                            List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()))
+                                            // The authority is the account status, read from the database on every request,
+                                            // so an approval or rejection takes effect at once.
+                                            List.of(new SimpleGrantedAuthority("ROLE_" + user.getStatus()))
                                     );
                                     SecurityContextHolder.getContext().setAuthentication(auth);
                                 });
@@ -83,25 +86,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
                 // Spring forwards errors (404, 403...) to /error. Without this the real status is hidden behind a 401.
                 .requestMatchers("/error").permitAll()
-                // Only BQT_ADMIN may create, change or delete fee items. Reading them and
-                // recording payments are open to every signed-in BQT member.
-                .requestMatchers(HttpMethod.POST, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/fee-items/**").hasRole("BQT_ADMIN")
-                // Removing a household's collection is also an admin action; recording payments is open to all members.
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/fee-collections/**").hasRole("BQT_ADMIN")
-                // Residents module: everyone signed in may read, only the admin may change data
-                .requestMatchers(HttpMethod.POST, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/apartments/**", "/api/v1/households/**", "/api/v1/residents/**").hasRole("BQT_ADMIN")
-                // v2.0 (vehicles, parking fee, electricity/water/internet): everyone signed in may read, only the admin may change data
-                .requestMatchers(HttpMethod.POST, "/api/v1/vehicles/**", "/api/v1/utilities/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/api/v1/vehicles/**", "/api/v1/utilities/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/api/v1/vehicles/**", "/api/v1/utilities/**").hasRole("BQT_ADMIN")
-                .requestMatchers(HttpMethod.DELETE, "/api/v1/vehicles/**", "/api/v1/utilities/**").hasRole("BQT_ADMIN")
-                .anyRequest().authenticated()
+                // Pending or rejected accounts may still sign in, but they can only see and edit their own
+                // profile (the frontend shows them the "waiting for approval" screen).
+                .requestMatchers("/api/v1/auth/**").authenticated()
+                // Everything else (residents, fees, statistics, v2.0 services, account review) is open to
+                // every APPROVED account: there are no separate admin rights.
+                .anyRequest().hasRole(User.STATUS_APPROVED)
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 

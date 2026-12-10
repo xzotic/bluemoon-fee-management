@@ -1,7 +1,9 @@
 package com.bluemoon.fee.repository;
 
 import com.bluemoon.fee.entity.FeeCollection;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -37,6 +39,20 @@ public interface FeeCollectionRepository extends JpaRepository<FeeCollection, Lo
         WHERE c.id = :id
         """)
     Optional<FeeCollection> findByIdWithDetails(@Param("id") Long id);
+
+    /**
+     * Same as findByIdWithDetails, but locks the row (SELECT ... FOR UPDATE) until the transaction ends,
+     * so two payments recorded at the same moment cannot both pass the "remaining balance" check.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT c FROM FeeCollection c
+        JOIN FETCH c.feeItem f
+        JOIN FETCH c.household h
+        JOIN FETCH h.apartment a
+        WHERE c.id = :id
+        """)
+    Optional<FeeCollection> findByIdForUpdate(@Param("id") Long id);
 
     boolean existsByFeeItemId(Long feeItemId);
 
