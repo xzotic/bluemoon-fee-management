@@ -91,7 +91,7 @@ export default function ResidentsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { user } = useAuth();
-  // Every approved account may change data (ProtectedRoute only lets approved accounts reach this page).
+  // Mọi tài khoản đã duyệt đều được sửa dữ liệu (ProtectedRoute chỉ cho tài khoản đã duyệt vào trang này).
   const canEdit = user?.status === "APPROVED";
   const [tab, setTab] = useState("apartments");
   const [apartments, setApartments] = useState([]);
@@ -116,7 +116,7 @@ export default function ResidentsPage() {
   const [searchFloor, setSearchFloor] = useState("");
   const [searchType, setSearchType] = useState("");
 
-  // { resident, history, form } while the residency-change dialog is open
+  // { resident, history, form } khi đang mở hộp thoại biến động nhân khẩu
   const [changeModal, setChangeModal] = useState(null);
 
   const showError = (e) => {

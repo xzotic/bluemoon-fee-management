@@ -28,7 +28,7 @@ function StatusBadge({ status }) {
   );
 }
 
-// Every approved account can use the whole site; this page is where they let new accounts in.
+// Tài khoản đã duyệt dùng được toàn bộ hệ thống; trang này để duyệt các tài khoản mới.
 export default function AccountsPage() {
   const { user } = useAuth();
   const toast = useToast();
@@ -74,7 +74,7 @@ export default function AccountsPage() {
     try {
       await (approve ? accountApi.approve(account.id) : accountApi.reject(account.id));
       toast.success(approve ? `Đã duyệt @${account.username}` : `Đã từ chối @${account.username}`);
-      window.dispatchEvent(new Event("bluemoon:accounts-changed")); // updates the count in the menu
+      window.dispatchEvent(new Event("bluemoon:accounts-changed")); // cập nhật số đếm trên menu
       await load();
     } catch (e) {
       showError(e);

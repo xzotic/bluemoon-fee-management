@@ -1,5 +1,5 @@
--- For databases created before the vehicles table existed (v2.0 parking fee).
--- Run once instead of resetting the whole database (MySQL 8).
+-- Dành cho database tạo trước khi có bảng vehicles (phí gửi xe v2.0).
+-- Chạy một lần thay vì tạo lại cả database (MySQL 8).
 USE bluemoon_db;
 
 CREATE TABLE IF NOT EXISTS vehicles (
@@ -10,4 +10,4 @@ CREATE TABLE IF NOT EXISTS vehicles (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_vehicle_household FOREIGN KEY (household_id) REFERENCES households(id)
 );
--- Electricity / water / internet need no new table: they reuse fee_items and fee_collections.
+-- Điện / nước / internet không cần bảng mới: dùng lại fee_items và fee_collections.

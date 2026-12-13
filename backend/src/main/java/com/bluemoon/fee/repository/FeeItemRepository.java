@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface FeeItemRepository extends JpaRepository<FeeItem, Long> {
 
-    /** Another fee of this category already covers this billing cycle (excluding the fee being edited). */
+    /** Đã có khoản cùng loại cho kỳ này chưa (không tính khoản đang sửa). */
     @Query("""
         SELECT COUNT(f) > 0 FROM FeeItem f
         WHERE f.category = :category AND f.billingCycle = :cycle

@@ -561,7 +561,7 @@ public class StatisticsService {
         return new DetailSummary(totalDue, totalPaid, totalRemaining, voluntaryCollected);
     }
 
-    // ---------- Payment date mode aggregations ----------
+    // ---------- Tổng hợp theo ngày thực thu ----------
 
     private OverviewResponse buildPaymentDateOverview(
             StatisticsFilter filter,
@@ -790,7 +790,7 @@ public class StatisticsService {
         return result;
     }
 
-    // ---------- Filtering & Helpers ----------
+    // ---------- Lọc và hàm phụ ----------
 
     private void validateFilter(StatisticsFilter filter) {
         if (filter.month() != null && (filter.month() < 1 || filter.month() > 12)) {
@@ -926,7 +926,7 @@ public class StatisticsService {
 
         BigDecimal due = mandatory ? safeAmount(c.getAmountDue()) : null;
         BigDecimal paid = safeAmount(paidAmount);
-        // Remaining is the real outstanding balance of the collection, even when 'paid' only covers a date window.
+        // Số còn lại là số thực còn nợ của khoản, kể cả khi 'paid' chỉ tính trong khoảng ngày đang lọc.
         BigDecimal remaining = mandatory ? due.subtract(safeAmount(c.getAmountPaid())).max(BigDecimal.ZERO) : BigDecimal.ZERO;
 
         String periodLabel = blankToNull(f.getBillingCycle());
@@ -1001,7 +1001,7 @@ public class StatisticsService {
                     return YearMonth.of(y, m);
                 }
             }
-            // A quarter such as "2026-Q4" must win over the creation date (it is set on every row).
+            // Kỳ theo quý như "2026-Q4" được ưu tiên hơn ngày tạo (dòng nào cũng có ngày tạo).
             Matcher qMatcher = YEAR_QUARTER_PATTERN.matcher(cycle);
             if (qMatcher.matches()) {
                 int y = Integer.parseInt(qMatcher.group(1));

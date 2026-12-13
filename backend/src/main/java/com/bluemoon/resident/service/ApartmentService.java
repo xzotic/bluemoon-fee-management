@@ -45,7 +45,7 @@ public class ApartmentService {
     @Transactional
     public ApartmentResponse create(ApartmentRequest req) {
         if (apartmentRepository.existsByRoomCode(req.roomCode().trim())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Room code already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Mã phòng đã tồn tại");
         }
         Apartment a = new Apartment();
         apply(a, req);
@@ -57,7 +57,7 @@ public class ApartmentService {
         Apartment a = findEntity(id);
         String newCode = req.roomCode().trim();
         if (!a.getRoomCode().equalsIgnoreCase(newCode) && apartmentRepository.existsByRoomCode(newCode)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Room code already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Mã phòng đã tồn tại");
         }
         apply(a, req);
         return toResponse(apartmentRepository.save(a));
@@ -68,21 +68,21 @@ public class ApartmentService {
         Apartment a = findEntity(id);
         if (householdRepository.existsByApartmentId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot delete apartment that still has a household. Remove the household first.");
+                    "Không thể xóa căn hộ còn hộ đang ở. Hãy xóa hộ trước.");
         }
         apartmentRepository.delete(a);
     }
 
     private Apartment findEntity(Long id) {
         return apartmentRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Apartment not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy căn hộ"));
     }
 
     private String normalizeType(String type) {
         String t = type == null ? "" : type.trim().toUpperCase();
         if (!ALLOWED_TYPES.contains(t)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Invalid apartment type. Allowed: " + ALLOWED_TYPES);
+                    "Loại căn hộ không hợp lệ. Cho phép: " + ALLOWED_TYPES);
         }
         return t;
     }

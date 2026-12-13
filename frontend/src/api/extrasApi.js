@@ -1,6 +1,6 @@
 import api from "./authApi";
 
-// v2.0: vehicles, parking fee, electricity/water/internet. Uses the shared axios instance (token added automatically).
+// v2.0: xe, phí gửi xe, điện/nước/internet. Dùng axios instance chung (tự gắn token).
 
 export const vehicleApi = {
   list: (params) => api.get("/vehicles", { params }).then((r) => r.data),

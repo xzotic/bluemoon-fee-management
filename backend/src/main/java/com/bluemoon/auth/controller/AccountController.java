@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/** Account review. Like every endpoint outside /api/v1/auth, it needs an APPROVED account (SecurityConfig). */
+/** Duyệt tài khoản. Giống mọi endpoint ngoài /api/v1/auth, cần tài khoản APPROVED (xem SecurityConfig). */
 @RestController
 @RequestMapping("/api/v1/accounts")
 public class AccountController {

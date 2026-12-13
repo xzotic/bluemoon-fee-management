@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
 
-/** One residency event of a resident: temporary stay, temporary absence, move in/out... */
+/** Một biến động của nhân khẩu: tạm trú, tạm vắng, chuyển đến/chuyển đi... */
 @Entity
 @Table(name = "residency_changes")
 public class ResidencyChange {

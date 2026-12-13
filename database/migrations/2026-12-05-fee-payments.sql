@@ -1,5 +1,5 @@
--- For databases created before the fee payments table existed.
--- Run once instead of resetting the database (MySQL 8).
+-- Dành cho database tạo trước khi có bảng fee_payments.
+-- Chạy một lần thay vì tạo lại database (MySQL 8).
 USE bluemoon_db;
 
 ALTER TABLE fee_items ADD COLUMN due_date DATE NULL AFTER description;
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS fee_payments (
     CONSTRAINT fk_payment_collector FOREIGN KEY (collected_by) REFERENCES users(id)
 );
 
--- Turn the old single "last payment" into one history row per collection that was already paid
+-- Chuyển "lần nộp gần nhất" cũ thành một dòng lịch sử cho mỗi khoản đã nộp
 INSERT INTO fee_payments (collection_id, amount, paid_at, collected_by, note)
 SELECT id, amount_paid, COALESCE(paid_at, CURRENT_TIMESTAMP), collected_by, 'Migrated from old data'
 FROM fee_collections

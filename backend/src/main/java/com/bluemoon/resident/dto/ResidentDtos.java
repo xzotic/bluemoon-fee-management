@@ -8,12 +8,12 @@ import java.util.List;
 
 public class ResidentDtos {
 
-    // Phone: optional, digits and + ( ) - space, 8 to 20 characters
+    // Số điện thoại: không bắt buộc, gồm chữ số và + ( ) - khoảng trắng, 8 đến 20 ký tự
     private static final String PHONE_REGEX = "^$|^[0-9+()\\-\\s]{8,20}$";
-    // ID number: optional, 9 digits (old CMND) or 12 digits (CCCD)
+    // Số giấy tờ: không bắt buộc, 9 số (CMND cũ) hoặc 12 số (CCCD)
     private static final String ID_NUMBER_REGEX = "^$|^([0-9]{9}|[0-9]{12})$";
 
-    // ---------- Apartment ----------
+    // ---------- Căn hộ ----------
     public record ApartmentRequest(
             @NotBlank @Size(max = 20) String roomCode,
             @NotNull @Min(1) @Max(30) Integer floorNumber,
@@ -31,11 +31,11 @@ public class ResidentDtos {
             String ownerName
     ) {}
 
-    // ---------- Household ----------
+    // ---------- Hộ gia đình ----------
     public record HouseholdRequest(
             @NotNull Long apartmentId,
             @NotBlank @Size(max = 100) String headOfHousehold,
-            @Size(max = 20) @Pattern(regexp = PHONE_REGEX, message = "invalid phone number") String phone,
+            @Size(max = 20) @Pattern(regexp = PHONE_REGEX, message = "số điện thoại không hợp lệ") String phone,
             LocalDate moveInDate
     ) {}
 
@@ -51,12 +51,12 @@ public class ResidentDtos {
             int memberCount
     ) {}
 
-    // ---------- Resident ----------
+    // ---------- Nhân khẩu ----------
     public record ResidentRequest(
             @NotNull Long householdId,
             @NotBlank @Size(max = 100) String fullName,
-            @Pattern(regexp = ID_NUMBER_REGEX, message = "ID number must be 9 or 12 digits") String idNumber,
-            @Past(message = "date of birth must be in the past") LocalDate dateOfBirth,
+            @Pattern(regexp = ID_NUMBER_REGEX, message = "phải gồm 9 hoặc 12 chữ số") String idNumber,
+            @Past(message = "phải là ngày trong quá khứ") LocalDate dateOfBirth,
             @NotBlank @Size(max = 30) String residencyStatus,
             @Size(max = 255) String note
     ) {}
@@ -73,7 +73,7 @@ public class ResidentDtos {
             String note
     ) {}
 
-    // ---------- Residency changes (history) ----------
+    // ---------- Biến động nhân khẩu (lịch sử) ----------
     public record ResidencyChangeRequest(
             @NotBlank @Size(max = 30) String changeType,
             @NotNull LocalDate fromDate,
@@ -92,7 +92,7 @@ public class ResidentDtos {
             Instant createdAt
     ) {}
 
-    // ---------- Search / filter helpers ----------
+    // ---------- Tìm kiếm / lọc ----------
     public record SearchResult(
             List<ApartmentResponse> apartments,
             List<HouseholdResponse> households,

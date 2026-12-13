@@ -1,6 +1,6 @@
 import api from "./authApi";
 
-// All calls use the shared axios instance, which adds the login token automatically.
+// Mọi lời gọi dùng axios instance chung, token đăng nhập được gắn tự động.
 
 export const feeItemApi = {
   list: (params) => api.get("/fee-items", { params }).then((r) => r.data),
@@ -8,7 +8,7 @@ export const feeItemApi = {
   create: (payload) => api.post("/fee-items", payload).then((r) => r.data),
   update: (id, payload) => api.put(`/fee-items/${id}`, payload).then((r) => r.data),
   remove: (id) => api.delete(`/fee-items/${id}`),
-  // Create the amount due for every household (mandatory fees only)
+  // Tạo số tiền phải nộp cho mọi hộ (chỉ phí bắt buộc)
   generate: (id) => api.post(`/fee-items/${id}/generate-collections`).then((r) => r.data),
 };
 

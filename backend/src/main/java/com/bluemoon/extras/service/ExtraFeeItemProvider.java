@@ -18,9 +18,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Finds or creates the fee_items row ("Phí gửi xe tháng 11/2026", "Tiền điện tháng 11/2026", ...)
- * that the v2.0 collections hang on. Uses the fee module's repository and entity as they are,
- * so the fee module's payment flow works on these rows without any change.
+ * Tìm hoặc tạo dòng fee_items ("Phí gửi xe tháng 11/2026", "Tiền điện tháng 11/2026", ...)
+ * mà các khoản thu v2.0 gắn vào. Dùng nguyên repository và entity của module khoản thu,
+ * nhờ vậy luồng thu tiền cũ chạy được trên các dòng này mà không phải sửa gì.
  */
 @Component
 public class ExtraFeeItemProvider {
@@ -41,7 +41,7 @@ public class ExtraFeeItemProvider {
         this.paymentRepository = paymentRepository;
     }
 
-    /** The fee item of this category and cycle, or null if none was created yet. */
+    /** Khoản thu của loại và kỳ này, hoặc null nếu chưa tạo. */
     public FeeItem find(String category, String billingCycle) {
         return feeItemRepository.search(null, category, null).stream()
                 .filter(f -> billingCycle.equals(f.getBillingCycle()))
@@ -63,7 +63,7 @@ public class ExtraFeeItemProvider {
         f.setName(name);
         f.setCategory(category);
         f.setBillingType(billingType);
-        f.setUnitPrice(BigDecimal.ZERO); // the amount depends on the household, not on one unit price
+        f.setUnitPrice(BigDecimal.ZERO); // số tiền tùy từng hộ, không theo một đơn giá chung
         f.setBillingCycle(billingCycle);
         f.setDescription(description);
         f.setDueDate(dueDate);
@@ -72,9 +72,8 @@ public class ExtraFeeItemProvider {
     }
 
     /**
-     * Deletes the fee item of this category and cycle together with every household's collection,
-     * but only when nobody has paid anything yet. Payments are an audit trail, so if even one household
-     * paid, nothing at all is deleted (all or nothing).
+     * Xóa khoản thu của loại và kỳ này cùng khoản của mọi hộ, chỉ khi chưa hộ nào nộp tiền.
+     * Lịch sử nộp tiền phải giữ lại, nên chỉ cần một hộ đã nộp là không xóa gì cả.
      */
     @Transactional
     public DeleteFeeResult removeIfUnpaid(String category, String billingCycle) {
@@ -93,7 +92,7 @@ public class ExtraFeeItemProvider {
                     "Không thể xóa: khoản thu này đã có lịch sử thanh toán. Chưa có gì bị xóa.");
         }
         collectionRepository.deleteAll(collections);
-        collectionRepository.flush(); // collections first, then the fee item they point to
+        collectionRepository.flush(); // xóa khoản của các hộ trước, rồi mới xóa khoản thu
         feeItemRepository.delete(fee);
         return new DeleteFeeResult(fee.getId(), fee.getName(), collections.size());
     }

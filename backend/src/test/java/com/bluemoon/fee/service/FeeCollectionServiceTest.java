@@ -82,7 +82,7 @@ class FeeCollectionServiceTest {
         return ex.getStatusCode().value();
     }
 
-    // ---------- generate ----------
+    // ---------- tạo cho mọi hộ ----------
 
     @Test
     void generateCreatesAreaTimesPriceForEveryHousehold() {
@@ -138,7 +138,7 @@ class FeeCollectionServiceTest {
         assertEquals(400, statusOf(ex));
     }
 
-    // ---------- create ----------
+    // ---------- gán cho một hộ ----------
 
     @Test
     void mandatoryFeeAmountIsAlwaysComputedFromArea() {
@@ -204,7 +204,7 @@ class FeeCollectionServiceTest {
         assertEquals(true, same("0", res.amountRemaining()));
     }
 
-    // ---------- pay ----------
+    // ---------- nộp tiền ----------
 
     @Test
     void paymentLargerThanRemainingBalanceIsRejected() {
@@ -232,7 +232,7 @@ class FeeCollectionServiceTest {
         assertEquals("PAID", second.status());
         assertEquals(true, same("0", second.amountRemaining()));
 
-        // every payment is stored as its own history row
+        // mỗi lần nộp lưu thành một dòng lịch sử
         verify(paymentRepo, times(2)).save(any(FeePayment.class));
     }
 
@@ -246,7 +246,7 @@ class FeeCollectionServiceTest {
         assertEquals(404, statusOf(ex));
     }
 
-    // ---------- delete ----------
+    // ---------- xóa ----------
 
     @Test
     void collectionWithPaymentsCannotBeDeleted() {
@@ -258,7 +258,7 @@ class FeeCollectionServiceTest {
         assertEquals(409, statusOf(ex));
     }
 
-    // ---------- notice ----------
+    // ---------- thông báo thu phí ----------
 
     @Test
     void noticeWithoutCycleListsOnlyOutstandingFees() {

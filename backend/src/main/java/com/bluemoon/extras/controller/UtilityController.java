@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Electricity / water / internet collected on behalf of providers. */
+/** Điện / nước / internet thu hộ nhà cung cấp. */
 @RestController
 @RequestMapping("/api/v1/utilities")
 public class UtilityController {
@@ -44,7 +44,7 @@ public class UtilityController {
         return ResponseEntity.ok(utilityBillService.save(request, authentication.getName()));
     }
 
-    /** Deletes a month's bills (and readings), refused once anyone has paid. */
+    /** Xóa hóa đơn (và chỉ số công tơ) của một tháng; không cho xóa nếu đã có hộ nộp. */
     @DeleteMapping("/bills")
     public ResponseEntity<DeleteFeeResult> delete(
             @RequestParam String utilityType,
@@ -52,19 +52,19 @@ public class UtilityController {
         return ResponseEntity.ok(meterReadingService.deleteBills(utilityType, billingCycle));
     }
 
-    /** The price list (tiers, VAT, environment fee) used to bill a metered utility. */
+    /** Bảng giá (bậc thang, VAT, phí môi trường) dùng để tính tiền điện/nước. */
     @GetMapping("/tariffs")
     public ResponseEntity<TariffView> tariff(@RequestParam String utilityType) {
         return ResponseEntity.ok(meterReadingService.tariff(utilityType));
     }
 
-    /** Change the price list (tiers, VAT, environment fee), e.g. when the provider or the tax rate changes. */
+    /** Sửa bảng giá, ví dụ khi nhà cung cấp đổi giá hoặc thuế suất thay đổi. */
     @PutMapping("/tariffs")
     public ResponseEntity<TariffView> updateTariff(@Valid @RequestBody TariffUpdateRequest request) {
         return ResponseEntity.ok(meterReadingService.updateTariff(request));
     }
 
-    /** The meter-reading sheet of one month: every household with its old index filled in. */
+    /** Bảng chốt chỉ số của một tháng: mọi hộ, đã điền sẵn chỉ số cũ. */
     @GetMapping("/meter-readings")
     public ResponseEntity<List<MeterRow>> readings(
             @RequestParam String utilityType,
@@ -72,7 +72,7 @@ public class UtilityController {
         return ResponseEntity.ok(meterReadingService.list(utilityType, billingCycle));
     }
 
-    /** Saving readings creates the households' bills. */
+    /** Lưu chỉ số đồng thời tạo hóa đơn cho các hộ. */
     @PutMapping("/meter-readings")
     public ResponseEntity<UtilitySaveResult> saveReadings(
             @Valid @RequestBody MeterSaveRequest request,

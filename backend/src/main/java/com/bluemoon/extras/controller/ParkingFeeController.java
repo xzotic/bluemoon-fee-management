@@ -10,7 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/** Parking fee of the month. */
+/** Phí gửi xe theo tháng. */
 @RestController
 @RequestMapping("/api/v1/vehicles/parking-fees")
 public class ParkingFeeController {
@@ -33,7 +33,7 @@ public class ParkingFeeController {
         return ResponseEntity.ok(parkingFeeService.generate(request, authentication.getName()));
     }
 
-    /** Deletes a month's parking fee (refused once anyone has paid). */
+    /** Xóa phí gửi xe của một tháng (không cho xóa nếu đã có hộ nộp). */
     @DeleteMapping
     public ResponseEntity<DeleteFeeResult> delete(@RequestParam String billingCycle) {
         return ResponseEntity.ok(parkingFeeService.delete(billingCycle));

@@ -116,15 +116,15 @@ class StatisticsServiceTest {
         FeeItem mgmtFee = feeItem(2L, "Phí quản lý 11/2026", "MANAGEMENT", "MANDATORY_AREA", "2026-11", LocalDate.of(2026, 11, 30));
         FeeItem charity = feeItem(3L, "Quỹ vì người nghèo", "CONTRIBUTION", "VOLUNTARY", "2026-11", LocalDate.of(2026, 11, 30));
 
-        // h1: paid service in two installments (400k + 350k = 750k PAID), paid mgmt 500k/500k PAID -> completed
+        // h1: phí dịch vụ nộp hai lần (400k + 350k = 750k PAID), phí quản lý 500k/500k PAID -> đã hoàn thành
         FeeCollection c1 = collection(11L, serviceFee, h1, "750000", "750000", "PAID", LocalDateTime.of(2026, 11, 15, 10, 0));
         FeeCollection c2 = collection(12L, mgmtFee, h1, "500000", "500000", "PAID", LocalDateTime.of(2026, 11, 16, 10, 0));
-        // h2: paid 300k/800k on service (PARTIAL), 0/560k on mgmt (UNPAID) -> partial household overall
+        // h2: phí dịch vụ 300k/800k (PARTIAL), phí quản lý 0/560k (UNPAID) -> hộ nộp một phần
         FeeCollection c3 = collection(13L, serviceFee, h2, "800000", "300000", "PARTIAL", LocalDateTime.of(2026, 11, 18, 9, 0));
         FeeCollection c4 = collection(14L, mgmtFee, h2, "560000", "0", "UNPAID", null);
-        // h3: unpaid both -> unpaid household overall
+        // h3: chưa nộp khoản nào -> hộ chưa nộp
         FeeCollection c5 = collection(15L, serviceFee, h3, "600000", "0", "UNPAID", null);
-        // Voluntary: h1 donated 200k, h2 has an unpaid pledge record (must NOT count as debt!)
+        // Tự nguyện: h1 góp 200k, h2 có dòng đăng ký chưa nộp (KHÔNG được tính là nợ)
         FeeCollection c6 = collection(16L, charity, h1, "200000", "200000", "PAID", LocalDateTime.of(2026, 11, 20, 14, 0));
         FeeCollection c7 = collection(17L, charity, h2, "100000", "0", "UNPAID", null);
 
@@ -142,14 +142,14 @@ class StatisticsServiceTest {
 
         OverviewResponse overview = service.getOverview(EMPTY_FILTER);
 
-        // Mandatory totalDue = 750k + 500k + 800k + 560k + 600k = 3,210,000 (not doubled by 2 payments on c1!)
+        // Phí bắt buộc totalDue = 750k + 500k + 800k + 560k + 600k = 3.210.000 (không bị nhân đôi vì c1 nộp 2 lần)
         assertAmount("3210000", overview.totalDue());
-        // Mandatory totalCollected = 750k + 500k + 300k = 1,550,000
+        // Phí bắt buộc totalCollected = 750k + 500k + 300k = 1.550.000
         assertAmount("1550000", overview.totalCollected());
-        // Remaining = 3,210,000 - 1,550,000 = 1,660,000
+        // Còn lại = 3.210.000 - 1.550.000 = 1.660.000
         assertAmount("1660000", overview.totalRemaining());
         assertEquals(48.29, overview.collectionRate());
-        // Voluntary collected = 200,000 (1 household)
+        // Tự nguyện đã thu = 200.000 (1 hộ)
         assertAmount("200000", overview.voluntaryCollected());
         assertAmount("1750000", overview.totalCollectedAll());
         assertEquals(3L, overview.totalHouseholds());
@@ -160,7 +160,7 @@ class StatisticsServiceTest {
         assertEquals(1L, overview.voluntaryParticipatingHouseholds());
         assertEquals(5L, overview.paymentCount());
 
-        // Category breakdown checks
+        // Kiểm tra số liệu theo loại phí
         List<CategoryStatItem> categories = service.getCategoryStats(EMPTY_FILTER);
         assertEquals(3, categories.size());
         CategoryStatItem contribStat = categories.stream()
@@ -177,7 +177,7 @@ class StatisticsServiceTest {
     void separatesBillingPeriodModeFromPaymentDateModeAcrossMonths() {
         Household h1 = household(1L, "P0501", "Nguyen Van A", "75.00");
         FeeItem decFee = feeItem(1L, "Phí dịch vụ 12/2026", "SERVICE", "MANDATORY_AREA", "2026-12", LocalDate.of(2026, 12, 31));
-        // Dec fee paid in Jan 2027!
+        // phí tháng 12 nộp vào tháng 1/2027
         FeeCollection c1 = collection(10L, decFee, h1, "750000", "750000", "PAID", LocalDateTime.of(2027, 1, 5, 10, 0));
         FeePayment p1 = payment(1L, c1, "750000", LocalDateTime.of(2027, 1, 5, 10, 0), "Nộp trễ đầu tháng 1");
 
@@ -185,7 +185,7 @@ class StatisticsServiceTest {
         when(repo.findAllCollectionsWithDetails()).thenReturn(List.of(c1));
         when(repo.findAllPaymentsWithDetails()).thenReturn(List.of(p1));
 
-        // 1. Billing period filter: Dec 2026 has 750,000; Jan 2027 has 0
+        // 1. Lọc theo kỳ thu: 12/2026 có 750.000; 1/2027 là 0
         OverviewResponse decBilling = service.getOverview(
                 new StatisticsFilter(2026, 12, null, null, null, null, null, null, DateMode.BILLING_PERIOD));
         assertAmount("750000", decBilling.totalDue());
@@ -196,7 +196,7 @@ class StatisticsServiceTest {
         assertAmount("0", janBilling.totalDue());
         assertAmount("0", janBilling.totalCollected());
 
-        // 2. Payment date filter: Dec 2026 cashflow is 0; Jan 2027 cashflow is 750,000
+        // 2. Lọc theo ngày thực thu: 12/2026 thu 0; 1/2027 thu 750.000
         OverviewResponse decCash = service.getOverview(
                 new StatisticsFilter(2026, 12, null, null, null, null, null, null, DateMode.PAYMENT_DATE));
         assertAmount("0", decCash.totalCollected());
@@ -258,13 +258,13 @@ class StatisticsServiceTest {
         when(repo.findAllPaymentsWithDetails()).thenReturn(List.of(
                 payment(1L, c1, "140000", LocalDateTime.of(2026, 11, 10, 8, 0), null)));
 
-        // Dynamic v2.0 category compatibility
+        // Các loại phí v2.0 vẫn được tính đúng
         FilterOptionsResponse options = service.getFilterOptions();
         assertEquals("PARKING", options.categories().get(0).code());
         assertEquals("Phí gửi xe", options.categories().get(0).label());
         assertTrue(options.categories().get(0).mandatory());
 
-        // Pagination + Sorting desc by amountDue
+        // Phân trang + sắp giảm dần theo amountDue
         DetailPageResponse page0 = service.getDetails(
                 new StatisticsFilter(2026, 11, null, null, "PARKING", null, null, null, DateMode.BILLING_PERIOD),
                 0, 1, "amountDue", "desc");
@@ -274,7 +274,7 @@ class StatisticsServiceTest {
         assertEquals("P0502", page0.items().get(0).roomCode());
         assertAmount("1340000", page0.summary().totalDue());
 
-        // Keyword search
+        // Tìm theo từ khóa
         DetailPageResponse filtered = service.getDetails(
                 new StatisticsFilter(null, null, null, null, null, null, "PAID", "Nguyen", DateMode.BILLING_PERIOD),
                 0, 10, "roomCode", "asc");
@@ -326,7 +326,7 @@ class StatisticsServiceTest {
     @Test
     void quarterBillingCycleIsNotReplacedByCreationDate() {
         FeeItem q4 = feeItem(5L, "Quỹ vì người nghèo", "CONTRIBUTION", "VOLUNTARY", "2026-Q4", null);
-        // created_at in the helper is November 2026, but the cycle says Q4
+        // created_at trong hàm phụ là tháng 11/2026, nhưng kỳ thu ghi Q4
         assertEquals(java.time.YearMonth.of(2026, 12), StatisticsService.resolveBillingYearMonth(q4));
 
         FeeItem noCycle = feeItem(6L, "Khác", "SERVICE", "MANDATORY_AREA", null, null);

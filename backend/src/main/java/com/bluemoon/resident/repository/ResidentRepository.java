@@ -16,7 +16,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
 
     long countByHouseholdId(Long householdId);
 
-    /** Member count of every household in one query: rows of [householdId, count]. */
+    /** Số nhân khẩu của từng hộ trong một truy vấn: mỗi dòng [householdId, count]. */
     @Query("SELECT r.household.id, COUNT(r) FROM Resident r GROUP BY r.household.id")
     List<Object[]> countMembersPerHousehold();
 
@@ -29,7 +29,7 @@ public interface ResidentRepository extends JpaRepository<Resident, Long> {
         """)
     List<Resident> findByHouseholdIdWithDetails(@Param("householdId") Long householdId);
 
-    /** How many residents (other than excludeId) already use this ID number. */
+    /** Số nhân khẩu (trừ excludeId) đang dùng số giấy tờ này. */
     @Query("""
         SELECT COUNT(r) FROM Resident r
         WHERE r.idNumber = :idNumber

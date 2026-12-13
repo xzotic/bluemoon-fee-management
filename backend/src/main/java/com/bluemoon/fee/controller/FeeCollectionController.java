@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** What each household owes and has paid. */
+/** Số tiền mỗi hộ phải nộp và đã nộp. */
 @RestController
 @RequestMapping("/api/v1/fee-collections")
 public class FeeCollectionController {
@@ -30,7 +30,7 @@ public class FeeCollectionController {
         return ResponseEntity.ok(collectionService.list(feeItemId, householdId, status, keyword));
     }
 
-    /** Every individual payment, newest first. */
+    /** Từng lần nộp tiền, mới nhất trước. */
     @GetMapping("/history")
     public ResponseEntity<List<PaymentResponse>> history(
             @RequestParam(required = false) Long householdId,
@@ -38,7 +38,7 @@ public class FeeCollectionController {
         return ResponseEntity.ok(collectionService.history(householdId, feeItemId));
     }
 
-    /** Payment notice of a household: one billing cycle, or everything outstanding if no cycle is given. */
+    /** Thông báo thu phí của một hộ: theo một kỳ, hoặc mọi khoản còn nợ nếu không chọn kỳ. */
     @GetMapping("/notice")
     public ResponseEntity<HouseholdNotice> notice(
             @RequestParam Long householdId,

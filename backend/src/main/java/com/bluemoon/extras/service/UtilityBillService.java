@@ -21,9 +21,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Electricity, water and internet are collected on behalf of the providers: the board types in what each
- * household owes this month (from the provider's notice). Each amount becomes a fee_collections row, so the
- * ordinary payment flow of the fee module collects it.
+ * Điện, nước, internet thu hộ nhà cung cấp: ban quản lý nhập số tiền mỗi hộ phải trả tháng này (theo thông báo
+ * của nhà cung cấp). Mỗi số tiền thành một dòng fee_collections nên được thu bằng luồng thu tiền bình thường.
  */
 @Service
 public class UtilityBillService {
@@ -41,7 +40,7 @@ public class UtilityBillService {
         this.feeItems = feeItems;
     }
 
-    /** Entry grid: every household, with the amount already entered for this utility and month (if any). */
+    /** Bảng nhập: mọi hộ, kèm số tiền đã nhập cho dịch vụ và tháng này (nếu có). */
     @Transactional(readOnly = true)
     public List<UtilityRow> list(String utilityType, String billingCycle) {
         String type = ExtraFeeRules.utilityType(utilityType);
@@ -64,13 +63,13 @@ public class UtilityBillService {
         }).toList();
     }
 
-    /** Save the amounts typed in. Blank or zero amounts are ignored. */
+    /** Lưu số tiền đã nhập. Ô trống hoặc bằng 0 thì bỏ qua. */
     @Transactional
     public UtilitySaveResult save(UtilitySaveRequest req, String username) {
         String type = ExtraFeeRules.utilityType(req.utilityType());
         String cycle = ExtraFeeRules.billingCycle(req.billingCycle());
 
-        // Keep only the lines with an amount; reject two lines for the same household.
+        // Chỉ giữ các dòng có số tiền; một hộ xuất hiện hai lần thì báo lỗi.
         Map<Long, BigDecimal> amounts = new LinkedHashMap<>();
         for (UtilityEntry e : req.entries()) {
             if (e.amount() == null || e.amount().signum() <= 0) {
@@ -78,18 +77,18 @@ public class UtilityBillService {
             }
             if (amounts.put(e.householdId(), e.amount()) != null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Household " + e.householdId() + " appears more than once");
+                        "Hộ " + e.householdId() + " bị nhập trùng");
             }
         }
         if (amounts.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter at least one amount greater than zero");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập ít nhất một số tiền lớn hơn 0");
         }
 
         Map<Long, Household> households = householdRepository.search(null).stream()
                 .collect(Collectors.toMap(Household::getId, Function.identity()));
         for (Long id : amounts.keySet()) {
             if (!households.containsKey(id)) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found: " + id);
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ: " + id);
             }
         }
 
@@ -129,7 +128,7 @@ public class UtilityBillService {
         return new UtilitySaveResult(fee.getId(), fee.getName(), created, updated, unchanged, warnings);
     }
 
-    /** Remove this month's bill of one utility for every household; refused if anyone has paid. */
+    /** Xóa hóa đơn tháng này của một dịch vụ cho mọi hộ; không cho xóa nếu đã có hộ nộp. */
     @Transactional
     public DeleteFeeResult delete(String utilityType, String billingCycle) {
         return feeItems.removeIfUnpaid(ExtraFeeRules.utilityType(utilityType), ExtraFeeRules.billingCycle(billingCycle));

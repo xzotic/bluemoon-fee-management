@@ -1,4 +1,4 @@
-// Download rows as a CSV file. The BOM makes Excel open Vietnamese text correctly.
+// Tải dữ liệu thành file CSV. BOM giúp Excel mở đúng tiếng Việt.
 export function downloadCsv(filename, headers, rows) {
   const esc = (v) => {
     const s = v === null || v === undefined ? "" : String(v);

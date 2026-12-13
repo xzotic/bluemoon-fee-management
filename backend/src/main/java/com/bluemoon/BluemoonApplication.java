@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Entry point. It lives in the root package com.bluemoon so that every module
- * (com.bluemoon.auth, com.bluemoon.household, com.bluemoon.fee, ...) is scanned automatically.
+ * Điểm khởi động. Đặt ở package gốc com.bluemoon để Spring tự quét mọi module
+ * (com.bluemoon.auth, com.bluemoon.resident, com.bluemoon.fee, ...).
  */
 @SpringBootApplication
 public class BluemoonApplication {

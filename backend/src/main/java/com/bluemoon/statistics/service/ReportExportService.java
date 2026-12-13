@@ -39,7 +39,7 @@ public class ReportExportService {
         String feeItemName = resolveFeeItemName(filter);
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Bao cao thu phi");
+            Sheet sheet = workbook.createSheet("Báo cáo thu phí");
 
             Font titleFont = workbook.createFont();
             titleFont.setBold(true);
@@ -96,7 +96,7 @@ public class ReportExportService {
                     ? StatisticsService.categoryLabel(filter.category()) : "Tất cả"));
             r2.createCell(7).setCellValue("Khoản/Đợt thu: " + feeItemName);
 
-            rowIdx++; // empty row
+            rowIdx++; // dòng trống
 
             Row kpiHeader = sheet.createRow(rowIdx++);
             Cell kh = kpiHeader.createCell(0);
@@ -130,7 +130,7 @@ public class ReportExportService {
                     overview.voluntaryParticipatingHouseholds()
             ));
 
-            rowIdx++; // empty row
+            rowIdx++; // dòng trống
 
             String[] headers = {
                     "STT", "Mã căn hộ", "Chủ hộ", "Tên khoản thu", "Loại khoản thu",
@@ -178,8 +178,8 @@ public class ReportExportService {
                 sheet.setColumnWidth(i, Math.min(current + 800, 12000));
             }
 
-            // Sheet 2: Category Summary
-            Sheet catSheet = workbook.createSheet("Theo loai phi");
+            // Sheet 2: tổng hợp theo loại phí
+            Sheet catSheet = workbook.createSheet("Theo loại phí");
             String[] catHeaders = {
                     "Loại phí", "Hình thức", "Số khoản thu", "Phải thu (VNĐ)",
                     "Đã thu (VNĐ)", "Còn thiếu (VNĐ)", "Tỷ lệ thu (%)", "Số hộ tham gia / hoàn thành"
@@ -230,7 +230,7 @@ public class ReportExportService {
         String feeItemName = resolveFeeItemName(filter);
 
         StringBuilder sb = new StringBuilder();
-        sb.append('\uFEFF'); // UTF-8 BOM for Excel Vietnamese display
+        sb.append('\uFEFF'); // BOM UTF-8 để Excel hiện đúng tiếng Việt
         appendCsvRow(sb, List.of("BÁO CÁO THỐNG KÊ THU PHÍ CHUNG CƯ BLUEMOON"));
         appendCsvRow(sb, List.of("Thời gian xuất", LocalDateTime.now().format(TS_FORMAT), "Chế độ thời gian", dateModeLabel(filter.effectiveDateMode())));
         appendCsvRow(sb, List.of("Kỳ lọc", describePeriodFilter(filter), "Loại phí",
@@ -375,7 +375,7 @@ public class ReportExportService {
 
     private static String escapeCsv(String v) {
         if (v == null) return "";
-        // Stop Excel from running cell text such as =CMD(...) as a formula
+        // Không để Excel chạy nội dung ô như =CMD(...) thành công thức
         if (v.matches("(?s)^[=+@\\t\\r].*") || v.matches("(?s)^-(?!\\d).*")) {
             v = "'" + v;
         }

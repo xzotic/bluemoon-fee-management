@@ -52,9 +52,9 @@ public class HouseholdService {
     @Transactional
     public HouseholdResponse create(HouseholdRequest req) {
         Apartment apartment = apartmentRepository.findById(req.apartmentId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Apartment not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy căn hộ"));
         if (householdRepository.existsByApartmentId(req.apartmentId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This apartment already has a household");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Căn hộ này đã có hộ ở");
         }
         Household h = new Household();
         h.setApartment(apartment);
@@ -68,9 +68,9 @@ public class HouseholdService {
         Household h = findWithApartment(id);
         if (!h.getApartment().getId().equals(req.apartmentId())) {
             Apartment newApt = apartmentRepository.findById(req.apartmentId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Apartment not found"));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy căn hộ"));
             if (householdRepository.existsByApartmentId(req.apartmentId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Target apartment already has a household");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Căn hộ chuyển đến đã có hộ ở");
             }
             h.setApartment(newApt);
         }
@@ -84,20 +84,20 @@ public class HouseholdService {
         Household h = findWithApartment(id);
         if (residentRepository.existsByHouseholdId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot delete household that still has residents. Remove residents first.");
+                    "Không thể xóa hộ còn nhân khẩu. Hãy xóa các nhân khẩu trước.");
         }
         try {
             householdRepository.delete(h);
-            householdRepository.flush(); // force the foreign-key check now so we can report it clearly
+            householdRepository.flush(); // ép kiểm tra khóa ngoại ngay để báo lỗi rõ ràng
         } catch (DataIntegrityViolationException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot delete household: it is referenced by fee or payment records.");
+                    "Không thể xóa hộ vì đã có khoản thu hoặc lịch sử nộp tiền.");
         }
     }
 
     private Household findWithApartment(Long id) {
         return householdRepository.findByIdWithApartment(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
     }
 
     private void apply(Household h, HouseholdRequest req) {
@@ -106,7 +106,7 @@ public class HouseholdService {
         h.setMoveInDate(req.moveInDate());
     }
 
-    /** Member counts for all households with a single query instead of one query per household. */
+    /** Đếm nhân khẩu cho mọi hộ bằng một truy vấn thay vì mỗi hộ một truy vấn. */
     private List<HouseholdResponse> toResponses(List<Household> households) {
         Map<Long, Long> counts = new HashMap<>();
         for (Object[] row : residentRepository.countMembersPerHousehold()) {

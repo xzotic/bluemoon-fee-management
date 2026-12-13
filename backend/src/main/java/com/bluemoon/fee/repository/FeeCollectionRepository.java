@@ -41,8 +41,8 @@ public interface FeeCollectionRepository extends JpaRepository<FeeCollection, Lo
     Optional<FeeCollection> findByIdWithDetails(@Param("id") Long id);
 
     /**
-     * Same as findByIdWithDetails, but locks the row (SELECT ... FOR UPDATE) until the transaction ends,
-     * so two payments recorded at the same moment cannot both pass the "remaining balance" check.
+     * Giống findByIdWithDetails nhưng khóa dòng (SELECT ... FOR UPDATE) đến hết transaction,
+     * để hai lần nộp cùng lúc không thể cùng vượt qua bước kiểm tra "số tiền còn lại".
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -60,11 +60,11 @@ public interface FeeCollectionRepository extends JpaRepository<FeeCollection, Lo
 
     long countByFeeItemId(Long feeItemId);
 
-    /** Households that already have a collection for this fee item. */
+    /** Các hộ đã có khoản của khoản thu này. */
     @Query("SELECT c.household.id FROM FeeCollection c WHERE c.feeItem.id = :feeItemId")
     List<Long> findHouseholdIdsByFeeItemId(@Param("feeItemId") Long feeItemId);
 
-    /** Number of collections of every fee item in one query: rows of [feeItemId, count]. */
+    /** Số hộ của từng khoản thu trong một truy vấn: mỗi dòng [feeItemId, count]. */
     @Query("SELECT c.feeItem.id, COUNT(c) FROM FeeCollection c GROUP BY c.feeItem.id")
     List<Object[]> countCollectionsPerFeeItem();
 }

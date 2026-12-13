@@ -5,8 +5,8 @@ import AuthShell from "../components/AuthShell";
 
 const CHECK_EVERY_MS = 30000;
 
-// Shown instead of the whole application while the account is PENDING (or after it was REJECTED).
-// It checks again on its own, so the user gets in as soon as another member approves the account.
+// Hiện thay cho cả ứng dụng khi tài khoản đang PENDING (hoặc đã bị REJECTED).
+// Trang tự kiểm tra lại định kỳ, nên được duyệt là người dùng vào được ngay.
 export default function PendingApprovalPage() {
   const { user, refresh, logout } = useAuth();
   const navigate = useNavigate();
@@ -17,10 +17,10 @@ export default function PendingApprovalPage() {
   const check = async () => {
     setChecking(true);
     try {
-      await refresh(); // once the status is APPROVED, ProtectedRoute shows the app instead of this page
+      await refresh(); // khi trạng thái thành APPROVED, ProtectedRoute sẽ hiện ứng dụng thay cho trang này
       setCheckedAt(new Date());
     } catch {
-      /* a 401 already sends the user back to the sign-in page */
+      /* lỗi 401 đã tự đưa người dùng về trang đăng nhập */
     } finally {
       setChecking(false);
     }

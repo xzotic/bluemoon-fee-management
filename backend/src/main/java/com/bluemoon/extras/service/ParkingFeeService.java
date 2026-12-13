@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Parking fee: per household, 70,000 per motorbike + 1,200,000 per car, one fee item per month. */
+/** Phí gửi xe: mỗi hộ 70.000/xe máy + 1.200.000/ô tô, mỗi tháng một khoản thu. */
 @Service
 public class ParkingFeeService {
 
@@ -37,13 +37,13 @@ public class ParkingFeeService {
         this.feeItems = feeItems;
     }
 
-    /** Remove this month's parking fee for every household; refused if anyone has paid. */
+    /** Xóa phí gửi xe tháng này của mọi hộ; không cho xóa nếu đã có hộ nộp. */
     @Transactional
     public DeleteFeeResult delete(String billingCycle) {
         return feeItems.removeIfUnpaid(ExtraFeeRules.PARKING, ExtraFeeRules.billingCycle(billingCycle));
     }
 
-    /** What every household would be charged right now (nothing is saved). */
+    /** Số tiền mỗi hộ sẽ phải nộp nếu tạo ngay bây giờ (chỉ xem, không lưu). */
     @Transactional(readOnly = true)
     public ParkingPreview preview() {
         List<ParkingPreviewRow> rows = tally().values().stream()
@@ -58,15 +58,15 @@ public class ParkingFeeService {
     }
 
     /**
-     * Create (or refresh) the month's parking fee item and one collection per household that has vehicles.
-     * Running it again is safe: unpaid collections get the new total, collections with payments are left alone.
+     * Tạo (hoặc cập nhật) khoản phí gửi xe của tháng và một khoản cho mỗi hộ có xe.
+     * Chạy lại nhiều lần không sao: khoản chưa nộp được tính lại, khoản đã có tiền nộp thì giữ nguyên.
      */
     @Transactional
     public ParkingGenerateResult generate(ParkingGenerateRequest req, String username) {
         String cycle = ExtraFeeRules.billingCycle(req.billingCycle());
         Map<Long, Tally> tally = tally();
         if (tally.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No vehicles are registered yet");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chưa có xe nào được đăng ký");
         }
 
         String name = "Phí gửi xe " + ExtraFeeRules.monthLabel(cycle);
@@ -96,7 +96,7 @@ public class ParkingFeeService {
             } else if (c.getAmountDue().compareTo(amount) == 0) {
                 unchanged++;
             } else if (c.getAmountPaid().signum() > 0) {
-                skipped++; // money was already collected, the amount must not change under it
+                skipped++; // đã thu tiền rồi nên không đổi số tiền
             } else {
                 c.setAmountDue(amount);
                 toSave.add(c);
@@ -107,7 +107,7 @@ public class ParkingFeeService {
         return new ParkingGenerateResult(fee.getId(), fee.getName(), created, updated, unchanged, skipped, totalAmount);
     }
 
-    /** Vehicles grouped by household, keeping the building order (floor, room). */
+    /** Xe nhóm theo hộ, giữ thứ tự trong tòa nhà (tầng, phòng). */
     private Map<Long, Tally> tally() {
         Map<Long, Tally> byHousehold = new LinkedHashMap<>();
         for (Vehicle v : vehicleRepository.search(null, null, null)) {

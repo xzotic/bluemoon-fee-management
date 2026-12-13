@@ -28,7 +28,7 @@ function Stat({ label, value, hint, tone }) {
   );
 }
 
-// Landing page after sign-in: where this month's collection stands, what needs attention, where to go next.
+// Trang đầu tiên sau khi đăng nhập: tình hình thu tháng này, việc cần xử lý và lối tắt đến các trang.
 export default function DashboardPage() {
   const { user } = useAuth();
   const now = new Date();

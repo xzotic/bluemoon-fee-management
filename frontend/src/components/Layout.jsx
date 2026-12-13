@@ -4,8 +4,8 @@ import { useAuth } from "../auth/AuthContext";
 import { accountApi } from "../api/authApi";
 import { ErrorBoundary } from "../ui/components";
 
-// The sidebar is grouped by what the office does. Each owner keeps the path of their entry and only
-// changes the page it points to. Print styles of the pages hide the <aside> and <header> tags below.
+// Sidebar nhóm theo công việc của ban quản lý. Ai phụ trách mục nào thì giữ nguyên đường dẫn của mục đó,
+// chỉ đổi trang nó trỏ tới. CSS in ấn của các trang sẽ ẩn thẻ <aside> và <header> bên dưới.
 export const MENU_GROUPS = [
   {
     title: "Quản lý",
@@ -87,7 +87,7 @@ function readCollapsed() {
   try {
     return localStorage.getItem(STORAGE_KEY) === "collapsed";
   } catch {
-    return false; // storage can be blocked; the menu just starts open
+    return false; // trình duyệt có thể chặn storage; khi đó menu mở sẵn
   }
 }
 
@@ -95,7 +95,7 @@ function writeCollapsed(value) {
   try {
     localStorage.setItem(STORAGE_KEY, value ? "collapsed" : "open");
   } catch {
-    /* nothing to do: the choice is simply not remembered */
+    /* bỏ qua: chỉ là không nhớ được lựa chọn */
   }
 }
 
@@ -106,13 +106,13 @@ export default function Layout() {
   const isMobile = useMediaQuery(MOBILE_QUERY);
 
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const [drawerOpen, setDrawerOpen] = useState(false); // phone: sidebar as a drawer
-  const [menuOpen, setMenuOpen] = useState(false); // user menu in the top bar
+  const [drawerOpen, setDrawerOpen] = useState(false); // điện thoại: sidebar dạng ngăn kéo
+  const [menuOpen, setMenuOpen] = useState(false); // menu người dùng trên thanh trên cùng
   const menuRef = useRef(null);
   const [counts, setCounts] = useState({ pendingAccounts: 0 });
 
-  // Number of accounts waiting for approval, shown next to "Duyệt tài khoản". Refreshed on every page change,
-  // every minute, and right after someone approves or rejects an account.
+  // Số tài khoản đang chờ duyệt, hiện cạnh mục "Duyệt tài khoản". Cập nhật khi chuyển trang,
+  // mỗi phút một lần, và ngay sau khi có người duyệt hoặc từ chối.
   useEffect(() => {
     let alive = true;
     const loadCount = () =>
@@ -131,13 +131,13 @@ export default function Layout() {
 
   const showCollapsed = collapsed && !isMobile;
 
-  // Close the drawer and the user menu whenever the page changes
+  // Đóng ngăn kéo và menu người dùng mỗi khi chuyển trang
   useEffect(() => {
     setDrawerOpen(false);
     setMenuOpen(false);
   }, [pathname]);
 
-  // Esc closes both; a click anywhere outside closes the user menu
+  // Esc đóng cả hai; bấm ra ngoài thì đóng menu người dùng
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -168,7 +168,7 @@ export default function Layout() {
     navigate("/login", { replace: true });
   };
 
-  // Where we are, for the breadcrumb: "Dịch vụ / Phí gửi xe"
+  // Vị trí hiện tại cho breadcrumb: "Dịch vụ / Phí gửi xe"
   let crumb = null;
   MENU_GROUPS.forEach((group) => {
     group.items.forEach((item) => {

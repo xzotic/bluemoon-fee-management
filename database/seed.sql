@@ -1,10 +1,10 @@
--- BlueMoon demo data. Generated (deterministic) so every amount agrees with the business rules:
---   * service fee 7.500 d/m2 and management fee 7.000 d/m2 x apartment area, September to December 2026
---   * parking 70.000 d per motorbike and 1.200.000 d per car (October, November; December is left to generate)
---   * electricity / water billed from meter readings with the tier prices below (September to November;
---     December readings are left to enter, they continue from November's index)
---   * voluntary contribution rounds, partial payments, residency changes, accounts in every approval state
--- Password of every sample account: Admin@123
+-- Dữ liệu mẫu BlueMoon. Sinh tự động (cố định) để mọi số tiền khớp quy định nghiệp vụ:
+--   * phí dịch vụ 7.500 đ/m2 và phí quản lý 7.000 đ/m2 x diện tích, từ tháng 9 đến tháng 12/2026
+--   * gửi xe 70.000 đ/xe máy và 1.200.000 đ/ô tô (tháng 10, 11; tháng 12 để trống cho tự tạo)
+--   * điện / nước tính theo chỉ số công tơ với bảng giá bậc thang bên dưới (tháng 9 đến 11;
+--     chỉ số tháng 12 để trống cho tự nhập, tính tiếp từ chỉ số tháng 11)
+--   * các đợt đóng góp, nộp một phần, biến động nhân khẩu, tài khoản ở đủ các trạng thái duyệt
+-- Mật khẩu của mọi tài khoản mẫu: Admin@123
 SET NAMES utf8mb4;
 USE bluemoon_db;
 
@@ -1787,7 +1787,7 @@ INSERT INTO vehicles (household_id, vehicle_type, license_plate, created_at) VAL
 (36, 'CAR', '88A-168.26', '2023-12-14 10:00:00'),
 (36, 'CAR', '51B-258.84', '2023-12-14 10:00:00');
 
--- Price lists. A tier covers the quantities in (from_qty, to_qty]; NULL means "and above".
+-- Bảng giá. Mỗi bậc áp cho khoảng (from_qty, to_qty]; NULL nghĩa là "trở lên".
 INSERT INTO utility_settings (utility_type, unit, vat_percent, env_fee_percent, note) VALUES
 ('ELECTRICITY', 'kWh', 8.00, 0.00, 'Biểu giá điện sinh hoạt 5 bậc theo Quyết định 2892/QĐ-BCT, hiệu lực từ 01/11/2026. VAT 8% đến hết 31/12/2026, cần cập nhật khi thuế suất thay đổi.'),
 ('WATER', 'm3', 5.00, 10.00, 'Biểu giá nước mẫu. Hãy cập nhật theo thông báo của đơn vị cấp nước tại địa phương.');

@@ -1,6 +1,6 @@
-/* BlueMoon design layer.
-   Pages still carry their own inline styles (colors, radius, padding), so this file sets
-   the page-level defaults and the shell (sidebar, header, sign-in) and avoids fighting them. */
+/* Lớp giao diện chung của BlueMoon.
+   Các trang vẫn có inline style riêng (màu, bo góc, padding), nên file này chỉ đặt mặc định
+   cho trang và khung ứng dụng (sidebar, header, đăng nhập), tránh ghi đè lên chúng. */
 
 :root {
   --night: #0b1730;
@@ -40,7 +40,7 @@ button:hover:not(:disabled) { filter: brightness(0.95); }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 
-/* Controls the pages do not style themselves (sign-in, profile, ...) */
+/* Các control mà trang không tự style (đăng nhập, hồ sơ, ...) */
 input:not([type="checkbox"]):not([type="radio"]):not([style]),
 select:not([style]),
 textarea:not([style]) {
@@ -78,13 +78,13 @@ input:focus, select:focus, textarea:focus, button:focus-visible {
   box-shadow: 0 0 0 3px rgba(29, 78, 216, .18);
 }
 
-/* Tables: aligned digits make money columns readable */
+/* Bảng: chữ số thẳng hàng cho cột tiền dễ đọc */
 table { font-variant-numeric: tabular-nums; }
 table tbody tr:hover { background: #f8fafc; }
 
 * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
 
-/* ------------------------------------------------------------- App shell */
+/* ------------------------------------------------------------- Khung ứng dụng */
 .shell { display: flex; min-height: 100vh; }
 
 .sidebar {
@@ -157,7 +157,7 @@ table tbody tr:hover { background: #f8fafc; }
 .sidebar .collapse-btn svg { flex-shrink: 0; transition: transform .2s; }
 .shell.collapsed .collapse-btn svg { transform: rotate(180deg); }
 
-/* Collapsed: icons only, group titles become thin dividers */
+/* Thu gọn: chỉ còn icon, tiêu đề nhóm thành vạch ngăn mỏng */
 .shell.collapsed .sidebar { width: 76px; }
 .shell.collapsed .brand { justify-content: center; padding-left: 0; padding-right: 0; }
 .shell.collapsed .brand-text,
@@ -230,7 +230,7 @@ table tbody tr:hover { background: #f8fafc; }
 .content { padding: 28px; max-width: 1360px; width: 100%; overflow-x: auto; }
 .backdrop { display: none; }
 
-/* ------------------------------------------------------------- Sign-in */
+/* ------------------------------------------------------------- Đăng nhập */
 .auth { display: grid; grid-template-columns: minmax(320px, 5fr) minmax(360px, 6fr); min-height: 100vh; }
 .auth-side {
   position: relative; overflow: hidden;
@@ -241,7 +241,7 @@ table tbody tr:hover { background: #f8fafc; }
 .auth-side .brand { padding: 0; }
 .auth-moon { z-index: 0; position: absolute; right: -90px; bottom: -90px; width: 420px; height: 420px; color: var(--night-2); }
 .auth-pitch { position: relative; z-index: 1; max-width: 340px; }
-/* Night skyline between the logo and the text */
+/* Hình tòa nhà ban đêm giữa logo và đoạn chữ */
 .auth-art { position: relative; z-index: 1; display: block; width: 100%; max-width: 360px; margin: 28px auto 28px 0; }
 .auth-sky { position: absolute; top: 26px; right: 30px; z-index: 0; width: 150px; height: 140px; }
 .auth-sky .moon { fill: var(--moon); filter: drop-shadow(0 0 10px rgba(242, 212, 138, .45)); }
@@ -272,7 +272,7 @@ table tbody tr:hover { background: #f8fafc; }
   background: #eff6ff; color: #1e3a8a;
 }
 
-/* Waiting-for-approval screen */
+/* Màn hình chờ duyệt */
 .pending-status {
   display: inline-flex; align-items: center; gap: 8px;
   margin: 6px 0 16px; padding: 4px 12px; border-radius: 999px;
@@ -290,14 +290,14 @@ table tbody tr:hover { background: #f8fafc; }
 .pending-actions button { flex: 1; padding: 10px 14px; }
 .pending-hint { margin-top: 12px; font-size: 12.5px; color: var(--muted); }
 
-/* Pending-accounts count next to a menu item */
+/* Số tài khoản chờ duyệt cạnh mục menu */
 .nav-count {
   margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px;
   background: var(--moon); color: var(--night); font-size: 11.5px; font-weight: 700; text-align: center;
 }
 .shell.collapsed .nav-count { position: absolute; top: 3px; right: 10px; min-width: 0; padding: 0 5px; font-size: 10px; }
 
-/* ------------------------------------------------------------- Shared UI */
+/* ------------------------------------------------------------- Thành phần dùng chung */
 .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 16px; background: #e6ebf4; border-radius: 10px; }
 .tabs .tab { padding: 7px 16px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #475569; font-weight: 500; }
 .tabs .tab:hover:not(.active) { color: #1e293b; filter: none; }
@@ -313,7 +313,7 @@ table tbody tr:hover { background: #f8fafc; }
 .error-panel .error-detail { font-size: 12.5px; color: #94a3b8; overflow-wrap: anywhere; }
 .error-panel .error-retry { margin-top: 8px; padding: 8px 20px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; font-weight: 500; }
 
-/* Row actions (Sửa / Xóa ...) stay on one line */
+/* Nút thao tác trong dòng (Sửa / Xóa ...) nằm trên một hàng */
 table td:has(> button) { white-space: nowrap; }
 .page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
 .page-header h2 { margin: 0; font-size: 22px; }
@@ -369,12 +369,12 @@ table td:has(> button) { white-space: nowrap; }
 @media print { .toast-region, .dialog-backdrop { display: none !important; } }
 
 @media (max-width: 860px) {
-  /* The sidebar becomes a drawer opened from the hamburger button */
+  /* Sidebar thành ngăn kéo, mở bằng nút menu */
   .sidebar {
     position: fixed; left: 0; top: 0; bottom: 0;
     width: 280px;
     transform: translateX(-100%);
-    visibility: hidden; /* closed drawer must not be reachable with the keyboard */
+    visibility: hidden; /* ngăn kéo đang đóng thì không cho tab bàn phím vào */
     transition: transform .22s ease, visibility 0s linear .22s;
   }
   .shell.drawer-open .sidebar { transform: none; visibility: visible; transition-delay: 0s; }
@@ -387,7 +387,7 @@ table td:has(> button) { white-space: nowrap; }
 
   .auth { grid-template-columns: 1fr; }
   .auth-side { min-height: 220px; padding: 28px; }
-  .auth-art { display: none; } /* the panel is only a short banner on phones */
+  .auth-art { display: none; } /* trên điện thoại panel chỉ là một dải ngắn */
   .auth-sky { top: 16px; right: 16px; width: 96px; height: 90px; }
   .auth-moon { width: 260px; height: 260px; right: -60px; bottom: -70px; }
 }

@@ -25,7 +25,7 @@ public class Resident {
     private LocalDate dateOfBirth;
 
     /**
-     * THUONG_TRU, TAM_TRU, TAM_VANG, ...
+     * THUONG_TRU, TAM_TRU, TAM_VANG, ... (thường trú, tạm trú, tạm vắng)
      */
     @Column(name = "residency_status", nullable = false, length = 30)
     private String residencyStatus = "THUONG_TRU";

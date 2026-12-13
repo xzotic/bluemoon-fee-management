@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(120) UNIQUE,
     phone VARCHAR(20),
-    -- PENDING until another approved account accepts it; APPROVED accounts can use every feature.
+    -- PENDING cho đến khi một tài khoản đã duyệt chấp nhận; APPROVED dùng được mọi chức năng.
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     reviewed_by BIGINT NULL,
     reviewed_at TIMESTAMP NULL,
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS fee_collections (
     CONSTRAINT uq_collection_fee_household UNIQUE (fee_item_id, household_id)
 );
 
--- One row per payment, so the full payment history is kept (fee_collections only keeps the running total).
+-- Mỗi lần nộp một dòng để giữ đủ lịch sử (fee_collections chỉ lưu tổng đã nộp).
 CREATE TABLE IF NOT EXISTS fee_payments (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     collection_id BIGINT NOT NULL,
@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS fee_payments (
     CONSTRAINT fk_payment_collector FOREIGN KEY (collected_by) REFERENCES users(id)
 );
 
--- History of residency changes (temporary stay / absence, moves). One row per event.
+-- Lịch sử biến động nhân khẩu (tạm trú, tạm vắng, chuyển đi...). Mỗi biến động một dòng.
 CREATE TABLE IF NOT EXISTS residency_changes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     resident_id BIGINT NOT NULL,
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS residency_changes (
     CONSTRAINT fk_change_resident FOREIGN KEY (resident_id) REFERENCES residents(id) ON DELETE CASCADE
 );
 
--- v2.0: vehicles registered by households. Parking fee of a household = sum of its vehicles' monthly prices.
+-- v2.0: xe do các hộ đăng ký. Phí gửi xe của hộ = tổng giá gửi tháng của các xe.
 CREATE TABLE IF NOT EXISTS vehicles (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     household_id BIGINT NOT NULL,
@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS vehicles (
     CONSTRAINT fk_vehicle_household FOREIGN KEY (household_id) REFERENCES households(id)
 );
 
--- v2.0: electricity / water billed from meter readings with progressive (bac thang) prices.
+-- v2.0: điện / nước tính theo chỉ số công tơ với giá bậc thang.
 CREATE TABLE IF NOT EXISTS utility_settings (
     utility_type VARCHAR(30) PRIMARY KEY,
     unit VARCHAR(10) NOT NULL,

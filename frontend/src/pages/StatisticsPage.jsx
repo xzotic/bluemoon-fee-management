@@ -42,7 +42,7 @@ const EMPTY_TABLE_FILTER = {
   sortDir: "asc",
 };
 
-// Statistics lays its buttons out with flex gaps, so the shared styles lose their right margin here.
+// Trang thống kê xếp nút bằng flex gap nên bỏ margin phải của style chung.
 const box = { ...themeBox, padding: 16, boxSizing: "border-box" };
 const btn = { ...themeBtn, marginRight: 0, fontSize: 14 };
 const btnPrimary = { ...btn, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" };
@@ -209,7 +209,7 @@ export default function StatisticsPage() {
     setTimeout(() => setMessage(""), 5000);
   }, []);
 
-  // Load filter metadata once
+  // Tải dữ liệu cho bộ lọc một lần
   useEffect(() => {
     statisticsApi
       .filters()
@@ -217,7 +217,7 @@ export default function StatisticsPage() {
       .catch(notifyError);
   }, [notifyError]);
 
-  // Load dashboard overview, charts, category summary and voluntary campaigns atomically when appliedFilter changes
+  // Tải tổng quan, biểu đồ, tổng hợp theo loại và các đợt đóng góp cùng lúc khi appliedFilter đổi
   const fetchDashboard = useCallback(async () => {
     setLoadingDashboard(true);
     setError("");
@@ -243,7 +243,7 @@ export default function StatisticsPage() {
     fetchDashboard();
   }, [fetchDashboard]);
 
-  // Load detail report table whenever appliedFilter or tableFilter changes
+  // Tải bảng chi tiết mỗi khi appliedFilter hoặc tableFilter đổi
   const fetchDetails = useCallback(async () => {
     setLoadingTable(true);
     try {
@@ -340,7 +340,7 @@ export default function StatisticsPage() {
     }
   };
 
-  // Chart derived datasets
+  // Dữ liệu cho biểu đồ
   const categoryPieData = useMemo(
     () =>
       categoryStats
@@ -387,7 +387,7 @@ export default function StatisticsPage() {
         }
       `}</style>
 
-      {/* Header */}
+      {/* Tiêu đề */}
       <div
         style={{
           display: "flex",
@@ -438,7 +438,7 @@ export default function StatisticsPage() {
         </div>
       )}
 
-      {/* Filter Bar */}
+      {/* Thanh lọc */}
       <form style={box} className="no-print" onSubmit={handleApplyFilter}>
         <div
           style={{
@@ -557,7 +557,7 @@ export default function StatisticsPage() {
 
       {loadingDashboard && <div style={box}>Đang tải dữ liệu thống kê...</div>}
 
-      {/* Overview KPI Cards */}
+      {/* Thẻ số liệu tổng quan */}
       {!loadingDashboard && overview && (
         <>
           <div
@@ -639,7 +639,7 @@ export default function StatisticsPage() {
         </>
       )}
 
-      {/* 4 Charts Grid */}
+      {/* Lưới 4 biểu đồ */}
       {!loadingDashboard && (
         <div
           style={{
@@ -649,7 +649,7 @@ export default function StatisticsPage() {
             marginBottom: 16,
           }}
         >
-          {/* Chart 1: Monthly */}
+          {/* Biểu đồ 1: theo tháng */}
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
             <h3 style={{ marginTop: 0 }}>
               1. Tình hình thu phí theo tháng ({isPaymentDateMode ? "Ngày thực thu" : "Kỳ khoản thu"})
@@ -676,7 +676,7 @@ export default function StatisticsPage() {
             )}
           </div>
 
-          {/* Chart 2: Category Share */}
+          {/* Biểu đồ 2: tỷ trọng theo loại phí */}
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
             <h3 style={{ marginTop: 0 }}>2. Cơ cấu tiền đã thu theo loại phí</h3>
             {categoryPieData.length === 0 ? (
@@ -708,7 +708,7 @@ export default function StatisticsPage() {
             )}
           </div>
 
-          {/* Chart 3: Household Payment Status */}
+          {/* Biểu đồ 3: tình hình nộp của các hộ */}
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
             <h3 style={{ marginTop: 0 }}>3. Tình hình thanh toán của các hộ (phí bắt buộc)</h3>
             {paymentStatusChartData.length === 0 ? (
@@ -732,7 +732,7 @@ export default function StatisticsPage() {
             )}
           </div>
 
-          {/* Chart 4: Voluntary Campaigns */}
+          {/* Biểu đồ 4: các đợt đóng góp */}
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
             <h3 style={{ marginTop: 0 }}>4. So sánh đóng góp tự nguyện theo từng đợt</h3>
             {voluntaryChartData.length === 0 ? (
@@ -759,7 +759,7 @@ export default function StatisticsPage() {
         </div>
       )}
 
-      {/* Category Summary + Voluntary Campaigns */}
+      {/* Tổng hợp theo loại + các đợt đóng góp */}
       {!loadingDashboard && (
         <div
           style={{
@@ -769,7 +769,7 @@ export default function StatisticsPage() {
             marginBottom: 16,
           }}
         >
-          {/* Category Breakdown Table */}
+          {/* Bảng theo loại phí */}
           <div style={{ ...box, marginBottom: 0, overflowX: "auto" }}>
             <h3 style={{ marginTop: 0 }}>Thống kê theo loại phí</h3>
             <table style={tableStyle}>
@@ -815,7 +815,7 @@ export default function StatisticsPage() {
             </table>
           </div>
 
-          {/* Voluntary Campaigns List */}
+          {/* Danh sách đợt đóng góp */}
           <div style={{ ...box, marginBottom: 0, overflowX: "auto" }}>
             <h3 style={{ marginTop: 0 }}>Thống kê các đợt đóng góp tự nguyện</h3>
             <table style={tableStyle}>
@@ -870,7 +870,7 @@ export default function StatisticsPage() {
         </div>
       )}
 
-      {/* Selected Campaign Detail Drawer/Box */}
+      {/* Chi tiết đợt đóng góp đang chọn */}
       {(campaignLoading || selectedCampaign) && (
         <div style={{ ...box, borderColor: "#93c5fd", background: "#f8fafc" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
@@ -938,7 +938,7 @@ export default function StatisticsPage() {
         </div>
       )}
 
-      {/* Detailed Report Table */}
+      {/* Bảng báo cáo chi tiết */}
       <div style={box}>
         <div
           style={{
@@ -1087,7 +1087,7 @@ export default function StatisticsPage() {
           </table>
         </div>
 
-        {/* Pagination */}
+        {/* Phân trang */}
         {detailPage.totalPages > 0 && (
           <div
             className="no-print"

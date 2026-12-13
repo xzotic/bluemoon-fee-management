@@ -23,8 +23,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
 
-          {/* Everything below requires an approved account and is shown inside the shared layout (sidebar + header).
-              A pending or rejected account sees the waiting-for-approval screen instead (ProtectedRoute). */}
+          {/* Các trang dưới đây cần tài khoản đã duyệt và nằm trong layout chung (sidebar + header).
+              Tài khoản đang chờ hoặc bị từ chối sẽ thấy màn hình chờ duyệt (ProtectedRoute). */}
           <Route
             element={
               <ProtectedRoute>
@@ -35,7 +35,7 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
-            {/* Member 2 – Residents & Apartments */}
+            {/* Thành viên 2 – Cư dân & Căn hộ */}
             <Route path="/residents" element={<ResidentsPage />} />
             <Route path="/fees" element={<FeeManagementPage />} />
             <Route path="/statistics" element={<StatisticsPage />} />

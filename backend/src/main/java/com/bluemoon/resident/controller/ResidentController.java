@@ -51,13 +51,13 @@ public class ResidentController {
         return ResponseEntity.ok(residentService.update(id, request));
     }
 
-    /** Residency history of one resident (temporary stay / absence, moves), newest first. */
+    /** Lịch sử biến động của một nhân khẩu (tạm trú, tạm vắng, chuyển đi...), mới nhất trước. */
     @GetMapping("/{id}/changes")
     public ResponseEntity<List<ResidencyChangeResponse>> changes(@PathVariable Long id) {
         return ResponseEntity.ok(residentService.listChanges(id));
     }
 
-    /** Record a residency event (biến động nhân khẩu) with dates; the current status is updated too. */
+    /** Ghi nhận một biến động nhân khẩu kèm ngày; tình trạng cư trú hiện tại cũng được cập nhật. */
     @PostMapping("/{id}/changes")
     public ResponseEntity<ResidencyChangeResponse> recordChange(
             @PathVariable Long id,

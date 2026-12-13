@@ -24,7 +24,7 @@ const STATUS_LABELS = { UNPAID: "Chưa nộp", PARTIAL: "Nộp một phần", PA
 const STATUS_COLORS = { UNPAID: "#b91c1c", PARTIAL: "#b45309", PAID: "#15803d" };
 
 const money = (v) => `${Number(v || 0).toLocaleString("vi-VN")} đ`;
-const thisMonth = () => new Date().toISOString().slice(0, 7); // "2026-12", the cycle format of the API
+const thisMonth = () => new Date().toISOString().slice(0, 7); // "2026-12", định dạng kỳ thu của API
 
 const right = { textAlign: "right" };
 
@@ -54,7 +54,7 @@ function Badge({ tone, children }) {
   );
 }
 
-// One bar of key figures; the dividers show these belong together.
+// Một hàng số liệu chính; vạch ngăn cho thấy chúng thuộc cùng một nhóm.
 function StatStrip({ items }) {
   return (
     <div style={{ ...box, display: "flex", flexWrap: "wrap", padding: 0, overflow: "hidden" }}>
@@ -92,10 +92,10 @@ function Field({ label: lbl, children }) {
 export default function ExtrasPage() {
   const toast = useToast();
   const { user } = useAuth();
-  // Every approved account may change data (ProtectedRoute only lets approved accounts reach this page).
+  // Mọi tài khoản đã duyệt đều được sửa dữ liệu (ProtectedRoute chỉ cho tài khoản đã duyệt vào trang này).
   const canEdit = user?.status === "APPROVED";
 
-  const { tab } = useParams(); // "vehicles" | "parking" | "utilities", chosen from the sidebar
+  const { tab } = useParams(); // "vehicles" | "parking" | "utilities", chọn từ sidebar
   const [households, setHouseholds] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -135,7 +135,7 @@ export default function ExtrasPage() {
   );
 }
 
-// ---------------------------------------------------------------- Vehicles
+// ---------------------------------------------------------------- Xe
 const emptyVehicle = { householdId: "", vehicleType: "MOTORBIKE", licensePlate: "" };
 
 function VehiclesTab({ households, canEdit, showError, showMsg }) {
@@ -293,7 +293,7 @@ function VehiclesTab({ households, canEdit, showError, showMsg }) {
   );
 }
 
-// ---------------------------------------------------------------- Parking fee
+// ---------------------------------------------------------------- Phí gửi xe
 function ParkingTab({ canEdit, showError, showMsg }) {
   const confirm = useConfirm();
   const [preview, setPreview] = useState({ rows: [], total: 0 });
@@ -409,9 +409,9 @@ function ParkingTab({ canEdit, showError, showMsg }) {
   );
 }
 
-// ---------------------------------------------------------------- Electricity / water / internet
+// ---------------------------------------------------------------- Điện / nước / internet
 // ---------------------------------------------------------------------------------------------
-// Electricity / water: meter readings priced with progressive tiers. Internet: a typed amount.
+// Điện / nước: tính theo chỉ số công tơ với giá bậc thang. Internet: nhập số tiền.
 // ---------------------------------------------------------------------------------------------
 
 const unitLabel = (u) => (u === "m3" ? "m³" : u);
@@ -419,14 +419,14 @@ const num = (v) => (v === "" || v == null ? null : Number(v));
 const fmtQty = (v) => Number(v).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 const linkBtn = { border: "none", background: "none", padding: 0, cursor: "pointer", color: "#1d4ed8", font: "inherit", fontWeight: 600, textDecoration: "underline dotted", textUnderlineOffset: 3 };
 
-// The text under the price list is kept here (not in the database) so it can use proper Vietnamese.
+// Phần chú thích dưới bảng giá để ở đây (không lưu DB) để viết tiếng Việt có dấu.
 const TARIFF_NOTES = {
   ELECTRICITY: "Biểu giá điện sinh hoạt 5 bậc theo Quyết định 2892/QĐ-BCT, hiệu lực từ 01/11/2026. VAT 8% áp dụng đến hết 31/12/2026, cần cập nhật khi thuế suất thay đổi.",
   WATER: "Đây là biểu giá nước mẫu. Hãy cập nhật theo thông báo của đơn vị cấp nước tại địa phương.",
 };
 
-// Same arithmetic as the server (TieredPricing.java): each tier prices only the part inside it, then VAT and
-// the environment fee are added. This one is only a live estimate; the saved bill always comes from the server.
+// Cách tính giống server (TieredPricing.java): mỗi bậc chỉ tính phần nằm trong bậc, sau đó cộng VAT và
+// phí môi trường. Ở đây chỉ để ước tính khi đang nhập; số tiền lưu lại luôn do server tính.
 function priceBill(tariff, consumption) {
   let base = 0;
   const lines = [];
@@ -467,14 +467,14 @@ function TariffPanel({ type, tariff, canEdit, onSaved, showError, showMsg }) {
     setEditing(true);
   };
 
-  // Each tier starts where the previous one ends, so only "to" and the price are typed in.
+  // Mỗi bậc bắt đầu ở chỗ bậc trước kết thúc, nên chỉ cần nhập "đến" và đơn giá.
   const fromOf = (i) => (i === 0 ? 0 : num(form.tiers[i - 1].toQty));
   const setTier = (i, field, value) =>
     setForm({ ...form, tiers: form.tiers.map((t, j) => (j === i ? { ...t, [field]: value } : t)) });
   const addTier = () => {
     const tiers = [...form.tiers];
     const lastFrom = fromOf(tiers.length - 1) ?? 0;
-    // the old last tier gets an upper bound, the new one becomes "and above"
+    // bậc cuối cũ được thêm mức trên, bậc mới thành "trở lên"
     tiers[tiers.length - 1] = { ...tiers[tiers.length - 1], toQty: tiers[tiers.length - 1].toQty || String(lastFrom + 100) };
     tiers.push({ toQty: "", unitPrice: "" });
     setForm({ ...form, tiers });
@@ -615,8 +615,8 @@ function TariffPanel({ type, tariff, canEdit, onSaved, showError, showMsg }) {
 
 function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, showError, showMsg, onSaved, children }) {
   const [rows, setRows] = useState([]);
-  const [inputs, setInputs] = useState({}); // householdId -> { previous, current } as typed
-  const [open, setOpen] = useState({}); // householdId -> price breakdown expanded
+  const [inputs, setInputs] = useState({}); // householdId -> { previous, current } đang nhập
+  const [open, setOpen] = useState({}); // householdId -> đang mở chi tiết cách tính
   const [loading, setLoading] = useState(true);
   const unit = unitLabel(tariff.unit);
 
@@ -668,7 +668,7 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
     const entries = [];
     const problems = [];
     rows.forEach((r) => {
-      if (Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth) return; // frozen readings are not sent
+      if (Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth) return; // chỉ số đã khóa thì không gửi
       const c = calc(r);
       if (c.state === "empty") return;
       if (c.state === "needPrevious") problems.push(`${r.roomCode}: nhập chỉ số cũ`);
@@ -715,7 +715,7 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
           {loading && rows.length === 0 && <SkeletonRows cols={7} />}
           {!loading && rows.length === 0 && <EmptyRow colSpan={7} title="Chưa có hộ nào" hint="Thêm hộ gia đình ở mục Cư dân & Căn hộ." />}
           {rows.map((r) => {
-            // Frozen once money was collected, or once next month's reading continues from this one.
+            // Khóa khi đã thu tiền, hoặc khi tháng sau đã tính tiếp từ chỉ số này.
             const locked = Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth;
             const inp = inputs[r.householdId] || { previous: "", current: "" };
             const c = calc(r);
@@ -819,11 +819,11 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
   const [cycle, setCycle] = useState(thisMonth());
   const [dueDate, setDueDate] = useState("");
   const [rows, setRows] = useState([]);
-  const [amounts, setAmounts] = useState({}); // internet only: householdId -> text typed in the box
+  const [amounts, setAmounts] = useState({}); // chỉ cho internet: householdId -> nội dung ô nhập
   const [bulk, setBulk] = useState("");
   const [warnings, setWarnings] = useState([]);
   const [tariff, setTariff] = useState(null);
-  const [version, setVersion] = useState(0); // bumped to make the meter sheet reload
+  const [version, setVersion] = useState(0); // tăng lên để bảng chỉ số tải lại
   const [loading, setLoading] = useState(true);
   const metered = utilityType !== "INTERNET";
 
@@ -981,7 +981,7 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
               {loading && rows.length === 0 && <SkeletonRows cols={4} />}
               {!loading && rows.length === 0 && <EmptyRow colSpan={4} title="Chưa có hộ nào" hint="Thêm hộ gia đình ở mục Cư dân & Căn hộ." />}
               {rows.map((r) => {
-                const locked = Number(r.amountPaid || 0) > 0; // money already collected: the amount cannot change
+                const locked = Number(r.amountPaid || 0) > 0; // đã thu tiền nên không đổi được số tiền
                 return (
                   <tr key={r.householdId}>
                     <td style={td}>{r.roomCode}</td>
