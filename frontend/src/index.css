@@ -266,6 +266,17 @@ table tbody tr:hover { background: #f8fafc; }
   background: #fef2f2; color: #991b1b;
 }
 .auth-alt { margin: 20px 0 0; color: var(--muted); }
+/* Ô mật khẩu có nút hiện/ẩn */
+.pw-field { position: relative; }
+.pw-field input:not([style]) { padding-right: 44px; }
+.pw-field input::-ms-reveal { display: none; } /* Edge có sẵn nút con mắt riêng, ẩn đi để không bị hai nút */
+.pw-field .pw-toggle {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%);
+  display: grid; place-items: center; width: 36px; height: 32px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+}
+.pw-field .pw-toggle:hover { color: var(--ink); }
+.pw-field .pw-toggle:active:not(:disabled) { transform: translateY(-50%); }
 .auth-note {
   margin: 14px 0 0; padding: 10px 12px;
   border: 1px solid #bfdbfe; border-radius: var(--radius);

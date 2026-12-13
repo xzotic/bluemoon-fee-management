@@ -6,7 +6,8 @@ import { useAuth } from "../auth/AuthContext";
 import { downloadCsv } from "../utils/csv";
 import { box, btn, btnPrimary, btnDanger, input, label, table, th, td } from "../ui/theme";
 import { useConfirm, useToast } from "../ui/feedback";
-import { PageHeader, Pagination, SkeletonRows, usePagination } from "../ui/components";
+import { PageHeader, Pagination, SearchInput, SkeletonRows, usePagination } from "../ui/components";
+import { countLabel, matches } from "../utils/search";
 
 const TAB_SUBTITLES = {
   vehicles: "Đăng ký xe của từng hộ để tính phí gửi xe hằng tháng.",
@@ -145,12 +146,13 @@ function VehiclesTab({ households, canEdit, showError, showMsg }) {
   const [form, setForm] = useState(emptyVehicle);
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
-  const pager = usePagination(vehicles);
+  const shown = vehicles.filter((v) => matches(filter.keyword, v.roomCode, v.headOfHousehold, v.licensePlate));
+  const pager = usePagination(shown);
 
   const load = useCallback(async (f) => {
     setLoading(true);
     try {
-      setVehicles(await vehicleApi.list({ keyword: f.keyword || undefined, vehicleType: f.vehicleType || undefined }));
+      setVehicles(await vehicleApi.list({ vehicleType: f.vehicleType || undefined }));
     } catch (e) {
       showError(e);
     } finally {
@@ -243,17 +245,18 @@ function VehiclesTab({ households, canEdit, showError, showMsg }) {
 
       <div style={box}>
         <div style={{ display: "flex", gap: 8, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <input style={{ ...input, width: 260 }} placeholder="Tìm biển số, chủ hộ, mã phòng" value={filter.keyword}
-            onChange={(e) => setFilter({ ...filter, keyword: e.target.value })} />
-          <select style={{ ...input, width: 160 }} value={filter.vehicleType} onChange={(e) => setFilter({ ...filter, vehicleType: e.target.value })}>
+          <SearchInput style={{ width: 300, marginBottom: 0 }} placeholder="Tìm theo phòng, tên chủ hộ hoặc biển số..."
+            value={filter.keyword} onChange={(v) => { setFilter({ ...filter, keyword: v }); pager.setPage(1); }} />
+          <select style={{ ...input, width: 160 }} value={filter.vehicleType}
+            onChange={(e) => { const f = { ...filter, vehicleType: e.target.value }; setFilter(f); load(f); }}>
             <option value="">Mọi loại xe</option>
             <option value="MOTORBIKE">Xe máy</option>
             <option value="CAR">Ô tô</option>
           </select>
-          <button style={btn} onClick={() => load(filter)}>Tìm</button>
+          {filter.keyword.trim() && <span style={{ color: "#64748b", fontSize: 13 }}>{countLabel(shown.length, vehicles.length, filter.keyword)} xe</span>}
           <button style={btn} onClick={() =>
             downloadCsv("phuong-tien.csv", ["Phòng", "Chủ hộ", "Loại xe", "Biển số", "Phí/tháng"],
-              vehicles.map((v) => [v.roomCode, v.headOfHousehold, VEHICLE_LABELS[v.vehicleType] || v.vehicleType, v.licensePlate, v.monthlyFee]))}>
+              shown.map((v) => [v.roomCode, v.headOfHousehold, VEHICLE_LABELS[v.vehicleType] || v.vehicleType, v.licensePlate, v.monthlyFee]))}>
             Xuất CSV
           </button>
         </div>
@@ -266,6 +269,9 @@ function VehiclesTab({ households, canEdit, showError, showMsg }) {
           </thead>
           <tbody>
             {loading && vehicles.length === 0 && <SkeletonRows cols={canEdit ? 6 : 5} />}
+            {!loading && vehicles.length > 0 && shown.length === 0 && (
+              <EmptyRow colSpan={6} title="Không tìm thấy xe phù hợp" hint="Thử tìm theo mã phòng, tên chủ hộ hoặc biển số khác." />
+            )}
             {!loading && vehicles.length === 0 && (
               <EmptyRow colSpan={6} title="Chưa có phương tiện nào"
                 hint={canEdit ? "Đăng ký xe đầu tiên bằng biểu mẫu phía trên." : "Ban quản lý chưa đăng ký xe nào."} />
@@ -298,7 +304,10 @@ function ParkingTab({ canEdit, showError, showMsg }) {
   const confirm = useConfirm();
   const [preview, setPreview] = useState({ rows: [], total: 0 });
   const [loading, setLoading] = useState(true);
-  const pager = usePagination(preview.rows);
+  const [query, setQuery] = useState("");
+  const shownRows = preview.rows.filter((r) => matches(query, r.roomCode, r.headOfHousehold));
+  const shownTotal = shownRows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+  const pager = usePagination(shownRows);
   const [cycle, setCycle] = useState(thisMonth());
   const [dueDate, setDueDate] = useState("");
 
@@ -324,7 +333,7 @@ function ParkingTab({ canEdit, showError, showMsg }) {
       const r = await parkingApi.generate({ billingCycle: cycle, dueDate: dueDate || null });
       let text = `Đã tạo ${r.created} hộ, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}.`;
       if (r.skippedHasPayments > 0) text += ` ${r.skippedHasPayments} hộ đã có thanh toán nên không đổi số tiền.`;
-      showMsg(`${text} Vào mục Fees & Collection để thu tiền.`);
+      showMsg(`${text} Vào mục Khoản thu & Thu phí để thu tiền.`);
     } catch (e) {
       showError(e);
     }
@@ -370,7 +379,8 @@ function ParkingTab({ canEdit, showError, showMsg }) {
       )}
 
       <div style={box}>
-        <h3 style={{ marginTop: 0 }}>Số tiền mỗi hộ phải đóng theo xe đã đăng ký</h3>
+        <h3 style={{ marginTop: 0 }}>Số tiền mỗi hộ phải đóng theo xe đã đăng ký ({countLabel(shownRows.length, preview.rows.length, query)} hộ)</h3>
+        <SearchInput value={query} onChange={(v) => { setQuery(v); pager.setPage(1); }} placeholder="Tìm theo phòng hoặc tên chủ hộ..." />
         <table style={table}>
           <thead>
             <tr>
@@ -384,6 +394,9 @@ function ParkingTab({ canEdit, showError, showMsg }) {
             {!loading && preview.rows.length === 0 && (
               <EmptyRow colSpan={5} title="Chưa có hộ nào đăng ký xe" hint="Vào mục Phương tiện để đăng ký xe cho hộ." />
             )}
+            {!loading && preview.rows.length > 0 && shownRows.length === 0 && (
+              <EmptyRow colSpan={5} title="Không tìm thấy hộ phù hợp" hint="Thử tìm theo mã phòng hoặc tên chủ hộ khác." />
+            )}
             {pager.items.map((r) => (
               <tr key={r.householdId}>
                 <td style={td}>{r.roomCode}</td>
@@ -394,11 +407,11 @@ function ParkingTab({ canEdit, showError, showMsg }) {
               </tr>
             ))}
           </tbody>
-          {preview.rows.length > 0 && (
+          {shownRows.length > 0 && (
             <tfoot>
               <tr>
-                <td style={{ ...td, fontWeight: 600 }} colSpan={4}>Tổng</td>
-                <td style={{ ...td, ...right, fontWeight: 600 }}>{money(preview.total)}</td>
+                <td style={{ ...td, fontWeight: 600 }} colSpan={4}>{query.trim() ? "Tổng các hộ đang lọc" : "Tổng"}</td>
+                <td style={{ ...td, ...right, fontWeight: 600 }}>{money(query.trim() ? shownTotal : preview.total)}</td>
               </tr>
             </tfoot>
           )}
@@ -618,6 +631,9 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
   const [inputs, setInputs] = useState({}); // householdId -> { previous, current } đang nhập
   const [open, setOpen] = useState({}); // householdId -> đang mở chi tiết cách tính
   const [loading, setLoading] = useState(true);
+  // Lọc chỉ ẩn bớt dòng; số đã nhập nằm trong inputs nên hộ bị ẩn vẫn được lưu.
+  const [query, setQuery] = useState("");
+  const shownRows = rows.filter((r) => matches(query, r.roomCode, r.headOfHousehold));
   const unit = unitLabel(tariff.unit);
 
   const load = useCallback(async () => {
@@ -691,7 +707,7 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
     }
     try {
       const r = await utilityApi.saveMeter({ utilityType, billingCycle: cycle, dueDate: dueDate || null, entries });
-      showMsg(`Đã lưu chỉ số: tạo ${r.created}, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}. Vào mục Fees & Collection để thu tiền.`);
+      showMsg(`Đã lưu chỉ số: tạo ${r.created}, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}. Vào mục Khoản thu & Thu phí để thu tiền.`);
       await onSaved(r.warnings || []);
     } catch (e) {
       showError(e);
@@ -700,6 +716,12 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
 
   return (
     <>
+      <SearchInput value={query} onChange={setQuery} placeholder="Tìm theo phòng hoặc tên chủ hộ..." />
+      {query.trim() && (
+        <div style={{ color: "#64748b", fontSize: 13, margin: "-4px 0 8px" }}>
+          Đang hiện {countLabel(shownRows.length, rows.length, query)} hộ. Số đã nhập cho các hộ bị ẩn vẫn được lưu.
+        </div>
+      )}
       <table style={table}>
         <thead>
           <tr>
@@ -714,7 +736,8 @@ function MeterSheet({ utilityType, cycle, dueDate, canEdit, tariff, version, sho
         <tbody>
           {loading && rows.length === 0 && <SkeletonRows cols={7} />}
           {!loading && rows.length === 0 && <EmptyRow colSpan={7} title="Chưa có hộ nào" hint="Thêm hộ gia đình ở mục Cư dân & Căn hộ." />}
-          {rows.map((r) => {
+          {!loading && rows.length > 0 && shownRows.length === 0 && <EmptyRow colSpan={7} title="Không tìm thấy hộ phù hợp" hint="Thử tìm theo mã phòng hoặc tên chủ hộ khác." />}
+          {shownRows.map((r) => {
             // Khóa khi đã thu tiền, hoặc khi tháng sau đã tính tiếp từ chỉ số này.
             const locked = Number(r.amountPaid || 0) > 0 || r.lockedByLaterMonth;
             const inp = inputs[r.householdId] || { previous: "", current: "" };
@@ -820,6 +843,8 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
   const [dueDate, setDueDate] = useState("");
   const [rows, setRows] = useState([]);
   const [amounts, setAmounts] = useState({}); // chỉ cho internet: householdId -> nội dung ô nhập
+  const [query, setQuery] = useState(""); // tìm nhanh trong bảng internet; số đã nhập của hộ bị ẩn vẫn được lưu
+  const shownRows = rows.filter((r) => matches(query, r.roomCode, r.headOfHousehold));
   const [bulk, setBulk] = useState("");
   const [warnings, setWarnings] = useState([]);
   const [tariff, setTariff] = useState(null);
@@ -868,7 +893,7 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
     }
     try {
       const r = await utilityApi.save({ utilityType, billingCycle: cycle, dueDate: dueDate || null, entries });
-      showMsg(`${r.feeItemName}: tạo ${r.created}, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}. Vào mục Fees & Collection để thu tiền.`);
+      showMsg(`${r.feeItemName}: tạo ${r.created}, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}. Vào mục Khoản thu & Thu phí để thu tiền.`);
       await load();
       setWarnings(r.warnings || []);
     } catch (e) {
@@ -970,6 +995,12 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
               <button style={btn} onClick={fillAll}>Điền cho mọi hộ chưa nộp</button>
             </div>
           )}
+          <SearchInput value={query} onChange={setQuery} placeholder="Tìm theo phòng hoặc tên chủ hộ..." />
+          {query.trim() && (
+            <div style={{ color: "#64748b", fontSize: 13, margin: "-4px 0 8px" }}>
+              Đang hiện {countLabel(shownRows.length, rows.length, query)} hộ. Số đã nhập cho các hộ bị ẩn vẫn được lưu.
+            </div>
+          )}
           <table style={table}>
             <thead>
               <tr>
@@ -980,7 +1011,8 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
             <tbody>
               {loading && rows.length === 0 && <SkeletonRows cols={4} />}
               {!loading && rows.length === 0 && <EmptyRow colSpan={4} title="Chưa có hộ nào" hint="Thêm hộ gia đình ở mục Cư dân & Căn hộ." />}
-              {rows.map((r) => {
+              {!loading && rows.length > 0 && shownRows.length === 0 && <EmptyRow colSpan={4} title="Không tìm thấy hộ phù hợp" hint="Thử tìm theo mã phòng hoặc tên chủ hộ khác." />}
+              {shownRows.map((r) => {
                 const locked = Number(r.amountPaid || 0) > 0; // đã thu tiền nên không đổi được số tiền
                 return (
                   <tr key={r.householdId}>

@@ -4,7 +4,8 @@ import { downloadCsv } from "../utils/csv";
 import { useAuth } from "../auth/AuthContext";
 import { box, btn, btnPrimary, btnDanger, input, label, table, th, td } from "../ui/theme";
 import { useConfirm, useToast } from "../ui/feedback";
-import { PageHeader, Pagination, Tabs, usePagination } from "../ui/components";
+import { PageHeader, Pagination, SearchInput, Tabs, usePagination } from "../ui/components";
+import { countLabel, matches } from "../utils/search";
 
 const STATUS_LABELS = {
   THUONG_TRU: "Thường trú",
@@ -107,6 +108,11 @@ export default function ResidentsPage() {
   const [editingHhId, setEditingHhId] = useState(null);
   const [resForm, setResForm] = useState(emptyResident);
   const [editingResId, setEditingResId] = useState(null);
+
+  // Ô tìm nhanh trong từng tab (lọc ngay trên danh sách đã tải)
+  const [aptQuery, setAptQuery] = useState("");
+  const [hhQuery, setHhQuery] = useState("");
+  const [resQuery, setResQuery] = useState("");
 
   const [searchKeyword, setSearchKeyword] = useState("");
   const [searchStatus, setSearchStatus] = useState("");
@@ -373,9 +379,13 @@ export default function ResidentsPage() {
     { id: "search", label: "Tra cứu / Lọc" },
   ];
 
-  const aptPager = usePagination(apartments);
-  const hhPager = usePagination(households);
-  const resPager = usePagination(residents);
+  const aptList = apartments.filter((a) => matches(aptQuery, a.roomCode, a.ownerName));
+  const hhList = households.filter((h) => matches(hhQuery, h.roomCode, h.headOfHousehold, h.phone));
+  const resList = residents.filter((x) => matches(resQuery, x.fullName, x.roomCode, x.headOfHousehold, x.idNumber));
+
+  const aptPager = usePagination(aptList);
+  const hhPager = usePagination(hhList);
+  const resPager = usePagination(resList);
   return (
     <div>
       <PageHeader title="Quản lý Cư dân & Căn hộ" subtitle="Quản lý căn hộ, hộ gia đình và nhân khẩu của chung cư." />
@@ -424,7 +434,9 @@ export default function ResidentsPage() {
           ) : null}
 
           <div style={box}>
-            <ListHeader title={`Danh sách căn hộ (${apartments.length})`} onExport={() => exportApartments(apartments)} />
+            <ListHeader title={`Danh sách căn hộ (${countLabel(aptList.length, apartments.length, aptQuery)})`} onExport={() => exportApartments(aptList)} />
+            <SearchInput value={aptQuery} onChange={(v) => { setAptQuery(v); aptPager.setPage(1); }}
+              placeholder="Tìm theo mã phòng hoặc tên chủ sở hữu..." />
             <table style={table}>
               <thead>
                 <tr>
@@ -452,8 +464,8 @@ export default function ResidentsPage() {
                     )}
                   </tr>
                 ))}
-                {apartments.length === 0 && (
-                  <tr><td style={td} colSpan={6}>Chưa có dữ liệu</td></tr>
+                {aptList.length === 0 && (
+                  <tr><td style={td} colSpan={6}>{apartments.length === 0 ? "Chưa có dữ liệu" : "Không tìm thấy căn hộ phù hợp"}</td></tr>
                 )}
               </tbody>
             </table>
@@ -498,7 +510,9 @@ export default function ResidentsPage() {
           ) : null}
 
           <div style={box}>
-            <ListHeader title={`Danh sách hộ gia đình (${households.length})`} onExport={() => exportHouseholds(households)} />
+            <ListHeader title={`Danh sách hộ gia đình (${countLabel(hhList.length, households.length, hhQuery)})`} onExport={() => exportHouseholds(hhList)} />
+            <SearchInput value={hhQuery} onChange={(v) => { setHhQuery(v); hhPager.setPage(1); }}
+              placeholder="Tìm theo phòng, tên chủ hộ hoặc số điện thoại..." />
             <table style={table}>
               <thead>
                 <tr>
@@ -526,8 +540,8 @@ export default function ResidentsPage() {
                     )}
                   </tr>
                 ))}
-                {households.length === 0 && (
-                  <tr><td style={td} colSpan={6}>Chưa có dữ liệu</td></tr>
+                {hhList.length === 0 && (
+                  <tr><td style={td} colSpan={6}>{households.length === 0 ? "Chưa có dữ liệu" : "Không tìm thấy hộ phù hợp"}</td></tr>
                 )}
               </tbody>
             </table>
@@ -582,7 +596,9 @@ export default function ResidentsPage() {
           ) : null}
 
           <div style={box}>
-            <ListHeader title={`Danh sách nhân khẩu (${residents.length})`} onExport={() => exportResidents(residents)} />
+            <ListHeader title={`Danh sách nhân khẩu (${countLabel(resList.length, residents.length, resQuery)})`} onExport={() => exportResidents(resList)} />
+            <SearchInput value={resQuery} onChange={(v) => { setResQuery(v); resPager.setPage(1); }}
+              placeholder="Tìm theo họ tên, phòng, chủ hộ hoặc số CCCD..." />
             <table style={table}>
               <thead>
                 <tr>
@@ -615,8 +631,8 @@ export default function ResidentsPage() {
                     )}
                   </tr>
                 ))}
-                {residents.length === 0 && (
-                  <tr><td style={td} colSpan={8}>Chưa có dữ liệu</td></tr>
+                {resList.length === 0 && (
+                  <tr><td style={td} colSpan={8}>{residents.length === 0 ? "Chưa có dữ liệu" : "Không tìm thấy nhân khẩu phù hợp"}</td></tr>
                 )}
               </tbody>
             </table>

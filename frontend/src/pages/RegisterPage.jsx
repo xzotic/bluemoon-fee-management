@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import AuthShell from "../components/AuthShell";
+import PasswordInput from "../components/PasswordInput";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -48,7 +49,7 @@ export default function RegisterPage() {
         <label htmlFor="phone">Số điện thoại</label>
         <input id="phone" type="text" value={form.phone} onChange={set("phone")} />
         <label htmlFor="password">Mật khẩu (ít nhất 6 ký tự)</label>
-        <input id="password" type="password" autoComplete="new-password" value={form.password}
+        <PasswordInput id="password" autoComplete="new-password" value={form.password}
           onChange={set("password")} minLength={6} required />
         <button type="submit" disabled={submitting}>
           {submitting ? "Đang tạo..." : "Đăng ký"}

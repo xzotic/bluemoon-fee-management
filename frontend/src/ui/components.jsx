@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { input } from "./theme";
 
 /**
  * Bắt lỗi khi một trang bị crash lúc render (ví dụ dữ liệu sai cấu trúc) để người dùng thấy thông báo
@@ -41,6 +42,21 @@ export function PageHeader({ title, subtitle, actions }) {
       </div>
       {actions && <div className="page-actions no-print">{actions}</div>}
     </div>
+  );
+}
+
+/** Ô tìm nhanh trên một danh sách: lọc ngay khi gõ, không phân biệt dấu (xem utils/search.js). */
+export function SearchInput({ value, onChange, placeholder, style }) {
+  return (
+    <input
+      className="no-print"
+      type="search"
+      style={{ ...input, maxWidth: 380, marginBottom: 10, ...style }}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={placeholder}
+    />
   );
 }
 
