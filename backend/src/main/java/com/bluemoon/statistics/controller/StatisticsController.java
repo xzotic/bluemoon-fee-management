@@ -15,8 +15,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Read-only statistics and reporting endpoints under /api/v1/statistics.
- * Accessible to any authenticated BQT user (configured via SecurityConfig).
+ * Các API thống kê và báo cáo (chỉ đọc) dưới /api/v1/statistics.
+ * Mọi tài khoản đã duyệt đều dùng được (cấu hình trong SecurityConfig).
  */
 @RestController
 @RequestMapping("/api/v1/statistics")

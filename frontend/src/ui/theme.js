@@ -1,5 +1,5 @@
-// Shared look of forms, buttons and tables. Pages used to copy these objects; one place keeps them consistent.
-// Colors that are not here come from the CSS variables in index.css.
+// Style chung cho form, nút và bảng. Trước đây mỗi trang tự chép; để một chỗ cho thống nhất.
+// Màu nào không có ở đây thì lấy từ biến CSS trong index.css.
 
 export const box = { border: "1px solid #e3e8f0", borderRadius: 12, padding: 20, marginBottom: 16, background: "#fff" };
 
@@ -15,7 +15,7 @@ export const btn = {
   lineHeight: 1.4,
 };
 export const btnPrimary = { ...btn, background: "#1d4ed8", color: "#fff", borderColor: "#1d4ed8" };
-// Destructive actions sit quietly in tables; the confirmation dialog is where red becomes solid.
+// Nút xóa trong bảng để màu nhạt; chỉ trong hộp thoại xác nhận mới tô đỏ đậm.
 export const btnDanger = { ...btn, color: "#b91c1c", borderColor: "#fecaca", background: "#fff" };
 
 export const input = {

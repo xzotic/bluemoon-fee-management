@@ -23,12 +23,12 @@ public class FeeItemService {
     static final Set<String> CATEGORIES = Set.of("SERVICE", "MANAGEMENT", "CONTRIBUTION");
     static final Set<String> BILLING_TYPES = Set.of("MANDATORY_AREA", "VOLUNTARY");
 
-    // Price rules from the assignment statement (VND per m2 per month)
+    // Quy định giá theo đề bài (VNĐ/m2/tháng)
     static final BigDecimal SERVICE_MIN = new BigDecimal("2500");
     static final BigDecimal SERVICE_MAX = new BigDecimal("16500");
     static final BigDecimal MANAGEMENT_MIN = new BigDecimal("7000");
 
-    // Monthly fees are billed per month ("2026-12"); a contribution round may name a month, a quarter or a year.
+    // Phí hằng tháng thu theo tháng ("2026-12"); đợt đóng góp có thể ghi tháng, quý hoặc năm.
     private static final Pattern MONTH = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
     private static final Pattern ROUND = Pattern.compile("\\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?");
 
@@ -100,7 +100,7 @@ public class FeeItemService {
                 || f.getUnitPrice().compareTo(req.unitPrice()) != 0;
         if (count > 0 && billingChanged) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Category, billing type and unit price cannot be changed after household collections were created");
+                    "Không thể đổi loại, hình thức thu và đơn giá sau khi đã tạo khoản cho các hộ");
         }
 
         f.setCategory(category);
@@ -116,42 +116,42 @@ public class FeeItemService {
         FeeItem f = find(id);
         if (collectionRepository.existsByFeeItemId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot delete a fee item that already has household collections");
+                    "Không thể xóa khoản thu đã được gán cho các hộ");
         }
         feeItemRepository.delete(f);
     }
 
     private FeeItem find(Long id) {
         return feeItemRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fee item not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản thu"));
     }
 
     private void validate(String category, String billingType, BigDecimal unitPrice) {
         if (!CATEGORIES.contains(category)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid category. Allowed: " + CATEGORIES);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại khoản thu không hợp lệ. Cho phép: " + CATEGORIES);
         }
         if (!BILLING_TYPES.contains(billingType)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid billing type. Allowed: " + BILLING_TYPES);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hình thức thu không hợp lệ. Cho phép: " + BILLING_TYPES);
         }
         boolean contribution = category.equals("CONTRIBUTION");
         if (contribution != billingType.equals("VOLUNTARY")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Contributions must be VOLUNTARY; service and management fees must be MANDATORY_AREA");
+                    "Khoản đóng góp phải là VOLUNTARY; phí dịch vụ và phí quản lý phải là MANDATORY_AREA");
         }
         if (category.equals("SERVICE")
                 && (unitPrice.compareTo(SERVICE_MIN) < 0 || unitPrice.compareTo(SERVICE_MAX) > 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Service fee must be between 2,500 and 16,500 VND per m2");
+                    "Phí dịch vụ phải từ 2.500 đến 16.500 đ/m2");
         }
         if (category.equals("MANAGEMENT") && unitPrice.compareTo(MANAGEMENT_MIN) < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Management fee must be at least 7,000 VND per m2");
+                    "Phí quản lý phải từ 7.000 đ/m2 trở lên");
         }
     }
 
     /**
-     * Service and management fees need their billing month, so statistics, the payment notice and the duplicate
-     * check can find them, and there can be only one of each per month: a second one would bill every household twice.
+     * Phí dịch vụ và phí quản lý phải có tháng thu để thống kê, thông báo thu phí và kiểm tra trùng tìm được,
+     * và mỗi tháng chỉ có một khoản mỗi loại: khoản thứ hai sẽ thu tiền mọi hộ hai lần.
      */
     private void checkCycle(String category, String rawCycle, Long excludeId) {
         String cycle = blankToNull(rawCycle);

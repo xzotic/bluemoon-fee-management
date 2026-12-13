@@ -5,8 +5,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * One household's meter reading for one utility and one month. {@code amount} is the bill
- * (tiers + VAT + environment fee) computed from the price list at the time of saving.
+ * Chỉ số công tơ của một hộ, cho một loại dịch vụ trong một tháng. {@code amount} là tiền phải trả
+ * (bậc thang + VAT + phí môi trường) tính theo bảng giá tại lúc lưu.
  */
 @Entity
 @Table(name = "meter_readings")
@@ -19,11 +19,11 @@ public class MeterReading {
     @Column(name = "household_id", nullable = false)
     private Long householdId;
 
-    /** ELECTRICITY or WATER. */
+    /** ELECTRICITY hoặc WATER. */
     @Column(name = "utility_type", nullable = false, length = 30)
     private String utilityType;
 
-    /** yyyy-MM, the same format the fee module uses. */
+    /** yyyy-MM, giống module khoản thu. */
     @Column(name = "billing_cycle", nullable = false, length = 7)
     private String billingCycle;
 

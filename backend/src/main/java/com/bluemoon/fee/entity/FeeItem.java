@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** A fee the board defines: service fee, management fee or a voluntary contribution round. */
+/** Khoản thu do ban quản lý tạo: phí dịch vụ, phí quản lý hoặc một đợt đóng góp tự nguyện. */
 @Entity
 @Table(name = "fee_items")
 public class FeeItem {
@@ -17,11 +17,11 @@ public class FeeItem {
     @Column(nullable = false, length = 120)
     private String name;
 
-    /** SERVICE, MANAGEMENT or CONTRIBUTION. */
+    /** SERVICE, MANAGEMENT hoặc CONTRIBUTION. */
     @Column(nullable = false, length = 30)
     private String category;
 
-    /** MANDATORY_AREA (amount = unit price x apartment area) or VOLUNTARY. */
+    /** MANDATORY_AREA (số tiền = đơn giá x diện tích) hoặc VOLUNTARY. */
     @Column(name = "billing_type", nullable = false, length = 30)
     private String billingType;
 

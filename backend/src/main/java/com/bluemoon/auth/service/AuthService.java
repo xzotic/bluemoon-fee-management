@@ -24,10 +24,10 @@ public class AuthService {
 
     public AuthResponse register(RegisterRequest req) {
         if (userRepository.existsByUsername(req.username())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại");
         }
         if (req.email() != null && !req.email().isBlank() && userRepository.existsByEmail(req.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email đã được sử dụng");
         }
 
         User user = new User();
@@ -36,8 +36,8 @@ public class AuthService {
         user.setFullName(req.fullName().trim());
         user.setEmail(req.email() != null && !req.email().isBlank() ? req.email().trim() : null);
         user.setPhone(req.phone() != null && !req.phone().isBlank() ? req.phone().trim() : null);
-        // A new account can sign in but sees only the "waiting for approval" screen
-        // until another approved account accepts it (see AccountService).
+        // Tài khoản mới đăng nhập được nhưng chỉ thấy màn hình "đang chờ duyệt"
+        // cho đến khi một tài khoản đã duyệt chấp nhận (xem AccountService).
         user.setStatus(User.STATUS_PENDING);
         user.setActive(true);
 
@@ -48,10 +48,10 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest req) {
         User user = userRepository.findByUsername(req.username().trim())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu"));
 
         if (!user.isActive() || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu");
         }
 
         String token = jwtService.generateToken(user.getUsername());
@@ -66,7 +66,7 @@ public class AuthService {
         User user = findByUsername(username);
         if (req.email() != null && !req.email().isBlank() && !req.email().trim().equalsIgnoreCase(user.getEmail())) {
             if (userRepository.existsByEmail(req.email().trim())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email đã được sử dụng");
             }
         }
         user.setFullName(req.fullName().trim());
@@ -78,7 +78,7 @@ public class AuthService {
     public void changePassword(String username, ChangePasswordRequest req) {
         User user = findByUsername(username);
         if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng");
         }
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
@@ -86,7 +86,7 @@ public class AuthService {
 
     private User findByUsername(String username) {
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản"));
     }
 
     private UserProfileResponse toProfile(User u) {

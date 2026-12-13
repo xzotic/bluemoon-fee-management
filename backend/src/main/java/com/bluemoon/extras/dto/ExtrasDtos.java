@@ -10,7 +10,7 @@ import java.util.List;
 
 public class ExtrasDtos {
 
-    // ---------- Vehicles ----------
+    // ---------- Xe ----------
     public record VehicleRequest(
             @NotNull Long householdId,
             @NotBlank @Size(max = 20) String vehicleType,
@@ -28,10 +28,10 @@ public class ExtrasDtos {
             LocalDateTime createdAt
     ) {}
 
-    // ---------- Parking fee ----------
-    /** billingCycle is "yyyy-MM", the same format the fee module already uses (e.g. 2026-11). */
+    // ---------- Phí gửi xe ----------
+    /** billingCycle dạng "yyyy-MM", giống module khoản thu (vd 2026-11). */
     public record ParkingGenerateRequest(
-            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "must look like 2026-11") String billingCycle,
+            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "phải có dạng 2026-11") String billingCycle,
             LocalDate dueDate
     ) {}
 
@@ -56,8 +56,8 @@ public class ExtrasDtos {
             BigDecimal totalAmount
     ) {}
 
-    // ---------- Electricity / water / internet ----------
-    /** One household's amount for the month, copied from the provider's notice. */
+    // ---------- Điện / nước / internet ----------
+    /** Số tiền tháng này của một hộ, lấy từ thông báo của nhà cung cấp. */
     public record UtilityEntry(
             @NotNull Long householdId,
             @DecimalMin("0") @DecimalMax("1000000000") BigDecimal amount
@@ -65,12 +65,12 @@ public class ExtrasDtos {
 
     public record UtilitySaveRequest(
             @NotBlank @Size(max = 30) String utilityType,
-            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "must look like 2026-11") String billingCycle,
+            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "phải có dạng 2026-11") String billingCycle,
             LocalDate dueDate,
             @NotEmpty @Valid List<UtilityEntry> entries
     ) {}
 
-    /** One line of the entry grid: every household, with its amount if one was already entered. */
+    /** Một dòng trong bảng nhập: mỗi hộ một dòng, kèm số tiền nếu đã nhập. */
     public record UtilityRow(
             Long householdId,
             String roomCode,
@@ -91,14 +91,14 @@ public class ExtrasDtos {
             List<String> warnings
     ) {}
 
-    /** Result of deleting one month's fee item (parking, electricity, ...) together with its collections. */
+    /** Kết quả xóa khoản thu của một tháng (gửi xe, điện, ...) cùng các khoản của từng hộ. */
     public record DeleteFeeResult(
             Long feeItemId,
             String feeItemName,
             int removedCollections
     ) {}
 
-    // ---------- Meter readings (electricity, water) ----------
+    // ---------- Chỉ số công tơ (điện, nước) ----------
     public record TariffTier(int tierNo, BigDecimal fromQty, BigDecimal toQty, BigDecimal unitPrice) {}
 
     public record TariffView(
@@ -110,7 +110,7 @@ public class ExtrasDtos {
             List<TariffTier> tiers
     ) {}
 
-    /** One household on the meter-reading sheet; the index fields are null until a reading is entered. */
+    /** Một hộ trong bảng chốt chỉ số; các trường chỉ số là null khi chưa nhập. */
     public record MeterRow(
             Long householdId,
             String roomCode,
@@ -124,11 +124,11 @@ public class ExtrasDtos {
             Long collectionId,
             BigDecimal amountPaid,
             String status,
-            /** A later month already continues from this reading, so it can no longer change. */
+            /** Tháng sau đã tính tiếp từ chỉ số này nên không sửa được nữa. */
             boolean lockedByLaterMonth
     ) {}
 
-    /** previousIndex is only used for a household's very first reading; later months continue from the last one. */
+    /** previousIndex chỉ dùng cho lần chốt đầu tiên của hộ; các tháng sau tự lấy chỉ số tháng trước. */
     public record MeterEntry(
             @NotNull Long householdId,
             @DecimalMin("0") BigDecimal previousIndex,
@@ -137,12 +137,12 @@ public class ExtrasDtos {
 
     public record MeterSaveRequest(
             @NotBlank @Size(max = 30) String utilityType,
-            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "must look like 2026-11") String billingCycle,
+            @NotBlank @Pattern(regexp = "\\d{4}-(0[1-9]|1[0-2])", message = "phải có dạng 2026-11") String billingCycle,
             LocalDate dueDate,
             @NotEmpty @Valid List<MeterEntry> entries
     ) {}
 
-    /** New price list of a metered utility. Tiers must start at 0 and follow on from each other; only the last is open-ended. */
+    /** Bảng giá mới. Các bậc bắt đầu từ 0 và nối tiếp nhau; chỉ bậc cuối được để trống mức trên. */
     public record TariffUpdateRequest(
             @NotBlank @Size(max = 30) String utilityType,
             @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal vatPercent,

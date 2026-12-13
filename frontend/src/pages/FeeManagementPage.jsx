@@ -77,7 +77,7 @@ export default function FeeManagementPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { user } = useAuth();
-  // Every approved account may change data (ProtectedRoute only lets approved accounts reach this page).
+  // Mọi tài khoản đã duyệt đều được sửa dữ liệu (ProtectedRoute chỉ cho tài khoản đã duyệt vào trang này).
   const canEdit = user?.status === "APPROVED";
 
   const [tab, setTab] = useState("items");
@@ -90,7 +90,7 @@ export default function FeeManagementPage() {
   const [message, setMessage] = useState("");
 
   const [itemForm, setItemForm] = useState(emptyItem);
-  const [editingItem, setEditingItem] = useState(null); // the fee item being edited
+  const [editingItem, setEditingItem] = useState(null); // khoản thu đang sửa
   const [itemSearch, setItemSearch] = useState("");
 
   const [assignForm, setAssignForm] = useState(emptyAssign);
@@ -175,8 +175,8 @@ export default function FeeManagementPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
-  // ---------- Fee items ----------
-  // Parking, electricity, water and internet fees are created and edited on the "Dịch vụ" pages (v2.0).
+  // ---------- Khoản thu ----------
+  // Phí gửi xe, điện, nước, internet được tạo và sửa ở các trang "Dịch vụ" (v2.0).
   const FEE_FORM_CATEGORIES = ["SERVICE", "MANAGEMENT", "CONTRIBUTION"];
   const isManagedElsewhere = (f) => !FEE_FORM_CATEGORIES.includes(f.category);
   const billingTypeOf = (category) => (category === "CONTRIBUTION" ? "VOLUNTARY" : "MANDATORY_AREA");
@@ -243,7 +243,7 @@ export default function FeeManagementPage() {
     }
   };
 
-  // ---------- Collections ----------
+  // ---------- Thu phí theo hộ ----------
   const selectedAssignFee = feeItems.find((f) => String(f.id) === String(assignForm.feeItemId));
   const assignIsVoluntary = selectedAssignFee?.billingType === "VOLUNTARY";
 
@@ -305,7 +305,7 @@ export default function FeeManagementPage() {
     }
   };
 
-  // ---------- Notice ----------
+  // ---------- Thông báo thu phí ----------
   const loadNotice = async () => {
     if (!noticeForm.householdId) {
       showError(new Error("Vui lòng chọn hộ"));
@@ -323,7 +323,7 @@ export default function FeeManagementPage() {
     }
   };
 
-  // ---------- Exports ----------
+  // ---------- Xuất file ----------
   const exportItems = () =>
     downloadCsv(
       "khoan-thu.csv",
@@ -369,7 +369,7 @@ export default function FeeManagementPage() {
 
       {loading && <div className="loading-note"><span className="spinner" aria-hidden="true" />Đang tải...</div>}
 
-      {/* ---------------- Fee items ---------------- */}
+      {/* ---------------- Khoản thu ---------------- */}
       {tab === "items" && (
         <>
           {canEdit ? (
@@ -402,7 +402,7 @@ export default function FeeManagementPage() {
                         placeholder="VD: 2026-Q4" />
                     </Field>
                   ) : (
-                    // Monthly fees: one per month, picked from a calendar so the format is always "2026-12".
+                    // Phí hằng tháng: mỗi tháng một khoản, chọn tháng từ lịch nên luôn đúng dạng "2026-12".
                     <Field label="Tháng thu *">
                       <input style={input} type="month" required value={itemForm.billingCycle}
                         onChange={(e) => setItemForm({ ...itemForm, billingCycle: e.target.value })} />
@@ -498,7 +498,7 @@ export default function FeeManagementPage() {
         </>
       )}
 
-      {/* ---------------- Collections ---------------- */}
+      {/* ---------------- Thu phí theo hộ ---------------- */}
       {tab === "collections" && (
         <>
           <div style={box} className="no-print">
@@ -606,7 +606,7 @@ export default function FeeManagementPage() {
         </>
       )}
 
-      {/* ---------------- Payment history ---------------- */}
+      {/* ---------------- Lịch sử nộp tiền ---------------- */}
       {tab === "history" && (
         <div style={box}>
           <ListHeader title={`Lịch sử nộp tiền (${history.length})`} onExport={exportHistory} />
@@ -655,7 +655,7 @@ export default function FeeManagementPage() {
         </div>
       )}
 
-      {/* ---------------- Notice ---------------- */}
+      {/* ---------------- Thông báo thu phí ---------------- */}
       {tab === "notice" && (
         <>
           <div style={box} className="no-print">
@@ -728,7 +728,7 @@ export default function FeeManagementPage() {
         </>
       )}
 
-      {/* ---------------- Pay dialog ---------------- */}
+      {/* ---------------- Hộp thoại nộp tiền ---------------- */}
       {payModal && (
         <div className="no-print" onClick={() => setPayModal(null)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>
@@ -758,7 +758,7 @@ export default function FeeManagementPage() {
         </div>
       )}
 
-      {/* ---------------- Payments of one collection ---------------- */}
+      {/* ---------------- Các lần nộp của một khoản ---------------- */}
       {paymentsModal && (
         <div className="no-print" onClick={() => setPaymentsModal(null)}
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>

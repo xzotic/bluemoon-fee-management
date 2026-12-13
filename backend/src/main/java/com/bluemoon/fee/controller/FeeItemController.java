@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Fee items: service and management fees (per m2) and voluntary contribution rounds. */
+/** Khoản thu: phí dịch vụ, phí quản lý (theo m2) và các đợt đóng góp tự nguyện. */
 @RestController
 @RequestMapping("/api/v1/fee-items")
 public class FeeItemController {
@@ -57,7 +57,7 @@ public class FeeItemController {
         return ResponseEntity.noContent().build();
     }
 
-    /** Create the amount due for every household (mandatory fees only). */
+    /** Tạo số tiền phải nộp cho mọi hộ (chỉ với phí bắt buộc). */
     @PostMapping("/{id}/generate-collections")
     public ResponseEntity<GenerateResult> generate(@PathVariable Long id) {
         return ResponseEntity.ok(collectionService.generate(id));

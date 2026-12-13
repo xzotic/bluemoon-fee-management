@@ -59,7 +59,7 @@ class MeterReadingServiceTest {
 
     @BeforeEach
     void setUp() {
-        // electricity price list, 5 tiers, VAT 8%
+        // bảng giá điện 5 bậc, VAT 8%
         UtilitySetting setting = new UtilitySetting();
         setting.setUtilityType("ELECTRICITY");
         setting.setUnit("kWh");
@@ -151,7 +151,7 @@ class MeterReadingServiceTest {
         assertMoney("1000", saved.getPreviousIndex());
         assertMoney("1300", saved.getCurrentIndex());
         assertMoney("300", saved.getConsumption());
-        assertMoney("765072", saved.getAmount()); // 708.400 + 8% VAT
+        assertMoney("765072", saved.getAmount()); // 708.400 + VAT 8%
 
         ArgumentCaptor<UtilitySaveRequest> sent = ArgumentCaptor.forClass(UtilitySaveRequest.class);
         verify(billService).save(sent.capture(), any());
@@ -170,7 +170,7 @@ class MeterReadingServiceTest {
         MeterReading saved = savedReadings.get(0);
         assertMoney("1300", saved.getPreviousIndex());
         assertMoney("100", saved.getConsumption());
-        assertMoney("205308", saved.getAmount()); // 100 kWh x 1.901 = 190.100, plus 8% VAT
+        assertMoney("205308", saved.getAmount()); // 100 kWh x 1.901 = 190.100, cộng VAT 8%
     }
 
     @Test
@@ -278,7 +278,7 @@ class MeterReadingServiceTest {
         UtilitySaveResult result = service.save(
                 request("ELECTRICITY", entry(1, "1000", "1250"), entry(2, "500", "600")), "admin");
 
-        assertEquals(1, savedReadings.size()); // only household 2
+        assertEquals(1, savedReadings.size()); // chỉ hộ 2
         assertEquals(2L, savedReadings.get(0).getHouseholdId());
         assertTrue(result.warnings().stream().anyMatch(w -> w.startsWith("P0501")));
     }
@@ -348,7 +348,7 @@ class MeterReadingServiceTest {
 
         service.updateTariff(req);
 
-        verify(tariffRepo).flush(); // old tiers are gone before the new ones are inserted
+        verify(tariffRepo).flush(); // bậc cũ phải xóa xong trước khi thêm bậc mới
         ArgumentCaptor<List<UtilityTariff>> saved = ArgumentCaptor.forClass(List.class);
         verify(tariffRepo).saveAll(saved.capture());
         assertEquals(2, saved.getValue().size());

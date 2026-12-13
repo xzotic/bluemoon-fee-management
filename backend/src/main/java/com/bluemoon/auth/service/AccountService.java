@@ -17,9 +17,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Review of accounts. Every approved account has full access to the site, and any approved account can
- * accept or reject the others. Nobody can review their own account, and the last approved account cannot
- * be rejected, so the board can never lock itself out.
+ * Duyệt tài khoản. Tài khoản đã duyệt dùng được toàn bộ hệ thống và có thể duyệt hoặc từ chối người khác.
+ * Không ai tự duyệt tài khoản của mình, và không thể từ chối tài khoản đã duyệt cuối cùng,
+ * để ban quản lý không bao giờ bị khóa ngoài hệ thống.
  */
 @Service
 public class AccountService {
@@ -36,7 +36,7 @@ public class AccountService {
     public List<AccountResponse> list(String status) {
         String st = status == null || status.isBlank() ? null : status.trim().toUpperCase();
         if (st != null && !STATUSES.contains(st)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status. Allowed: " + STATUSES);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trạng thái không hợp lệ. Cho phép: " + STATUSES);
         }
         List<User> users = st == null
                 ? userRepository.findAllByOrderByCreatedAtDescIdDesc()
@@ -52,7 +52,7 @@ public class AccountService {
         return userRepository.countByStatus(User.STATUS_PENDING);
     }
 
-    /** Accept a pending account, or re-admit one that was rejected. */
+    /** Duyệt tài khoản đang chờ, hoặc cho tài khoản đã bị từ chối vào lại. */
     @Transactional
     public AccountResponse approve(Long id, String reviewerUsername) {
         User reviewer = reviewer(reviewerUsername);
@@ -63,7 +63,7 @@ public class AccountService {
         return review(target, reviewer, User.STATUS_APPROVED);
     }
 
-    /** Refuse a pending account, or take access away from an approved one. */
+    /** Từ chối tài khoản đang chờ, hoặc thu hồi quyền của tài khoản đã duyệt. */
     @Transactional
     public AccountResponse reject(Long id, String reviewerUsername) {
         User reviewer = reviewer(reviewerUsername);
@@ -87,8 +87,8 @@ public class AccountService {
 
     private User reviewer(String username) {
         User reviewer = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
-        if (!reviewer.isApproved()) { // SecurityConfig already blocks this; kept so the rule holds on its own
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Không tìm thấy tài khoản"));
+        if (!reviewer.isApproved()) { // SecurityConfig đã chặn rồi, giữ lại để service tự đảm bảo quy tắc
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản của bạn chưa được duyệt");
         }
         return reviewer;

@@ -4,7 +4,7 @@ import com.bluemoon.resident.entity.Household;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
-/** A vehicle registered by a household. The monthly parking fee of a household is the sum over its vehicles. */
+/** Xe do hộ đăng ký. Phí gửi xe hằng tháng của hộ là tổng phí các xe. */
 @Entity
 @Table(name = "vehicles")
 public class Vehicle {
@@ -17,11 +17,11 @@ public class Vehicle {
     @JoinColumn(name = "household_id", nullable = false)
     private Household household;
 
-    /** MOTORBIKE or CAR. */
+    /** MOTORBIKE hoặc CAR. */
     @Column(name = "vehicle_type", nullable = false, length = 20)
     private String vehicleType;
 
-    /** Stored upper-case and trimmed; unique across the building. */
+    /** Lưu dạng chữ hoa, đã bỏ khoảng trắng thừa; không trùng trong cả tòa nhà. */
     @Column(name = "license_plate", nullable = false, unique = true, length = 20)
     private String licensePlate;
 

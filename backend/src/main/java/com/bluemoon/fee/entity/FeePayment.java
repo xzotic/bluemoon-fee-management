@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** One payment made towards a collection. Gives the real payment history. */
+/** Một lần nộp tiền cho một khoản. Dùng để lưu lịch sử nộp tiền. */
 @Entity
 @Table(name = "fee_payments")
 public class FeePayment {

@@ -46,7 +46,7 @@ public class FeeCollectionService {
         this.userDirectory = userDirectory;
     }
 
-    // ---------- Queries ----------
+    // ---------- Truy vấn ----------
 
     @Transactional(readOnly = true)
     public List<CollectionResponse> list(Long feeItemId, Long householdId, String status, String keyword) {
@@ -56,7 +56,7 @@ public class FeeCollectionService {
         return rows.stream().map(c -> toResponse(c, names)).toList();
     }
 
-    /** Every individual payment, newest first. */
+    /** Từng lần nộp tiền, mới nhất trước. */
     @Transactional(readOnly = true)
     public List<PaymentResponse> history(Long householdId, Long feeItemId) {
         List<FeePayment> rows = paymentRepository.history(householdId, feeItemId);
@@ -73,13 +73,13 @@ public class FeeCollectionService {
     }
 
     /**
-     * Payment notice (thông báo thu phí) of one household.
-     * With a billing cycle: every fee of that cycle. Without: everything still outstanding.
+     * Thông báo thu phí của một hộ.
+     * Có kỳ thu: mọi khoản của kỳ đó. Không có: mọi khoản còn nợ.
      */
     @Transactional(readOnly = true)
     public HouseholdNotice notice(Long householdId, String billingCycle) {
         Household h = householdRepository.findByIdWithApartment(householdId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
         String cycle = blankToNull(billingCycle);
 
         List<NoticeLine> lines = collectionRepository.search(null, householdId, null, null).stream()
@@ -97,23 +97,23 @@ public class FeeCollectionService {
                 h.getHeadOfHousehold(), h.getPhone(), cycle, lines, due, paid, due.subtract(paid));
     }
 
-    // ---------- Commands ----------
+    // ---------- Thao tác ----------
 
-    /** Assign one fee to one household (and optionally take the payment at once). */
+    /** Gán một khoản thu cho một hộ (có thể ghi nhận nộp tiền luôn). */
     @Transactional
     public CollectionResponse create(CollectionCreateRequest req, String username) {
         FeeItem fee = feeItemRepository.findById(req.feeItemId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fee item not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản thu"));
         Household household = householdRepository.findByIdWithApartment(req.householdId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
         if (!FeeItemService.CATEGORIES.contains(fee.getCategory())) {
-            // Parking, electricity, water and internet amounts come from vehicles and bills (v2.0 screens),
-            // never from an amount typed here.
+            // Tiền gửi xe, điện, nước, internet lấy từ xe và hóa đơn (màn hình v2.0),
+            // không nhập tay ở đây.
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "This fee is billed from the Services screens (vehicles, utilities), not assigned by hand");
+                    "Khoản này được tạo từ màn hình Dịch vụ (xe, điện nước), không gán tay");
         }
         if (collectionRepository.existsByFeeItemIdAndHouseholdId(req.feeItemId(), req.householdId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This household already has this fee");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Hộ này đã có khoản thu này");
         }
 
         BigDecimal due;
@@ -122,7 +122,7 @@ public class FeeCollectionService {
         } else {
             due = req.amountDue() != null ? req.amountDue() : fee.getUnitPrice();
             if (due == null || due.signum() <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter the contribution amount");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập số tiền đóng góp");
             }
         }
 
@@ -133,15 +133,15 @@ public class FeeCollectionService {
         return toResponse(saved, userDirectory.namesOf(Collections.singletonList(saved.getCollectedBy())));
     }
 
-    /** Create the amount due for every household for a mandatory fee. Households that already have it are skipped. */
+    /** Tạo số tiền phải nộp của một phí bắt buộc cho mọi hộ. Hộ nào đã có thì bỏ qua. */
     @Transactional
     public GenerateResult generate(Long feeItemId) {
         FeeItem fee = feeItemRepository.findById(feeItemId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Fee item not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản thu"));
         if (!isMandatory(fee)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Only mandatory (per m2) fees can be generated for all households. "
-                            + "Voluntary contributions are recorded per household.");
+                    "Chỉ phí bắt buộc (theo m2) mới tạo được cho tất cả các hộ. "
+                            + "Khoản đóng góp tự nguyện ghi nhận theo từng hộ.");
         }
 
         List<Household> households = householdRepository.search(null);
@@ -157,36 +157,36 @@ public class FeeCollectionService {
                 households.size() - toCreate.size(), households.size());
     }
 
-    /** Record a payment (full or partial). Every payment is kept as its own history row. */
+    /** Ghi nhận nộp tiền (đủ hoặc một phần). Mỗi lần nộp lưu thành một dòng lịch sử. */
     @Transactional
     public CollectionResponse pay(Long collectionId, PaymentRequest req, String username) {
         FeeCollection c = collectionRepository.findByIdForUpdate(collectionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Collection not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản thu của hộ"));
         applyPayment(c, req.amount(), blankToNull(req.note()), username);
         return toResponse(c, userDirectory.namesOf(Collections.singletonList(c.getCollectedBy())));
     }
 
-    /** Only collections without any payment can be removed (payments are an audit trail). */
+    /** Chỉ xóa được khoản chưa có lần nộp nào (lịch sử nộp tiền phải giữ lại). */
     @Transactional
     public void delete(Long id) {
         FeeCollection c = findCollection(id);
         if (c.getAmountPaid().signum() > 0 || paymentRepository.existsByCollectionId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Cannot delete a collection that already has payments");
+                    "Không thể xóa khoản đã có tiền nộp");
         }
         collectionRepository.delete(c);
     }
 
-    // ---------- Helpers ----------
+    // ---------- Hàm phụ ----------
 
     private void applyPayment(FeeCollection c, BigDecimal amount, String note, String username) {
         if (amount == null || amount.signum() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Payment amount must be greater than zero");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Số tiền nộp phải lớn hơn 0");
         }
         BigDecimal remaining = remaining(c);
         if (amount.compareTo(remaining) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Payment exceeds the remaining balance of " + remaining.toPlainString());
+                    "Số tiền nộp vượt quá số còn phải nộp: " + remaining.toPlainString());
         }
 
         LocalDateTime now = LocalDateTime.now();
@@ -209,7 +209,7 @@ public class FeeCollectionService {
 
     private FeeCollection findCollection(Long id) {
         return collectionRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Collection not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy khoản thu của hộ"));
     }
 
     private FeeCollection newCollection(FeeItem fee, Household household, BigDecimal due) {
@@ -226,7 +226,7 @@ public class FeeCollectionService {
         return "MANDATORY_AREA".equalsIgnoreCase(fee.getBillingType());
     }
 
-    /** Mandatory fee = unit price x apartment area (rounded to 2 decimals). */
+    /** Phí bắt buộc = đơn giá x diện tích (làm tròn 2 chữ số thập phân). */
     private BigDecimal areaFee(Household household, FeeItem fee) {
         return household.getApartment().getAreaM2()
                 .multiply(fee.getUnitPrice())

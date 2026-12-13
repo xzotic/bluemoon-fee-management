@@ -21,14 +21,14 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  // Reload the profile, e.g. to see whether the account has been approved in the meantime.
+  // Tải lại hồ sơ, ví dụ để xem tài khoản đã được duyệt chưa.
   const refresh = useCallback(async () => {
     const profile = await authApi.me();
     setUser(profile);
     return profile;
   }, []);
 
-  // A 403 from the API means the account's approval changed while signed in (see authApi.js).
+  // API trả 403 nghĩa là trạng thái duyệt đã đổi trong lúc đang đăng nhập (xem authApi.js).
   useEffect(() => {
     const onForbidden = () => {
       if (localStorage.getItem("bluemoon_token")) refresh().catch(() => {});

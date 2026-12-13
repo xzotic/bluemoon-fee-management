@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-// Toasts replace the banners that pushed the page down, and the confirm dialog replaces window.confirm.
+// Toast thay cho banner đẩy trang xuống, hộp thoại xác nhận thay cho window.confirm.
 //   const toast = useToast();     toast.success("Đã lưu") / toast.error(msg)
 //   const confirm = useConfirm(); if (!(await confirm("Xóa xe 29A1?"))) return;
 
@@ -33,7 +33,7 @@ function ConfirmDialog({ dialog, onClose }) {
 
   useEffect(() => {
     const previouslyFocused = document.activeElement;
-    // A destructive action starts on "Hủy" so that a stray Enter cannot delete anything.
+    // Thao tác xóa thì focus sẵn vào nút "Hủy" để lỡ bấm Enter cũng không xóa gì.
     (destructive ? cancelRef : confirmRef).current?.focus();
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -84,7 +84,7 @@ export function FeedbackProvider({ children }) {
 
   const push = useCallback((kind, message) => {
     const id = nextToastId++;
-    setToasts((list) => [...list.slice(-3), { id, kind, message: String(message) }]); // at most 4 on screen
+    setToasts((list) => [...list.slice(-3), { id, kind, message: String(message) }]); // tối đa 4 thông báo trên màn hình
     timers.current.set(id, setTimeout(() => dismiss(id), kind === "error" ? 8000 : 4500));
   }, [dismiss]);
 
@@ -126,7 +126,7 @@ export function FeedbackProvider({ children }) {
 
 function useFeedback() {
   const ctx = useContext(FeedbackContext);
-  if (!ctx) throw new Error("FeedbackProvider is missing: wrap the app in <FeedbackProvider> (see App.jsx)");
+  if (!ctx) throw new Error("Thiếu FeedbackProvider: hãy bọc ứng dụng trong <FeedbackProvider> (xem App.jsx)");
   return ctx;
 }
 

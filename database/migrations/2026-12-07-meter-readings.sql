@@ -1,7 +1,7 @@
--- For databases created before meter-reading billing existed. Safe to run more than once (MySQL 8).
+-- Dành cho database tạo trước khi có tính tiền theo chỉ số công tơ. Chạy nhiều lần vẫn an toàn (MySQL 8).
 USE bluemoon_db;
 
--- v2.0: electricity / water billed from meter readings with progressive (bac thang) prices.
+-- v2.0: điện / nước tính theo chỉ số công tơ với giá bậc thang.
 CREATE TABLE IF NOT EXISTS utility_settings (
     utility_type VARCHAR(30) PRIMARY KEY,
     unit VARCHAR(10) NOT NULL,
@@ -34,9 +34,9 @@ CREATE TABLE IF NOT EXISTS meter_readings (
     UNIQUE KEY uq_meter (household_id, utility_type, billing_cycle)
 );
 
--- Price lists. A tier covers the quantities in (from_qty, to_qty]; NULL means "and above".
--- Electricity: Quyet dinh 2892/QD-BCT, 5 bac, hieu luc tu 01/11/2026, chua gom VAT. VAT 8% den het 31/12/2026.
--- Water: SAMPLE prices only. Replace them with the tariff of your water supplier.
+-- Bảng giá. Mỗi bậc áp cho khoảng (from_qty, to_qty]; NULL nghĩa là "trở lên".
+-- Điện: Quyết định 2892/QĐ-BCT, 5 bậc, hiệu lực từ 01/11/2026, chưa gồm VAT. VAT 8% đến hết 31/12/2026.
+-- Nước: giá MẪU. Hãy thay bằng biểu giá của đơn vị cấp nước.
 INSERT IGNORE INTO utility_settings (utility_type, unit, vat_percent, env_fee_percent, note) VALUES
 ('ELECTRICITY', 'kWh', 8.00, 0.00, 'Quyet dinh 2892/QD-BCT, hieu luc tu 01/11/2026. VAT 8% den het 31/12/2026, can cap nhat khi thue doi.'),
 ('WATER', 'm3', 5.00, 10.00, 'Bieu gia MAU. Hay cap nhat theo thong bao cua don vi cap nuoc. VAT 5%, phi bao ve moi truong 10%.');

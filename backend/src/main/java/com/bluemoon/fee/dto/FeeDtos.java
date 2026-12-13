@@ -8,7 +8,7 @@ import java.util.List;
 
 public class FeeDtos {
 
-    // ---------- Fee items ----------
+    // ---------- Khoản thu ----------
     public record FeeItemRequest(
             @NotBlank @Size(max = 120) String name,
             @NotBlank @Size(max = 30) String category,
@@ -34,12 +34,12 @@ public class FeeDtos {
             long collectionCount
     ) {}
 
-    // ---------- Collections ----------
+    // ---------- Thu phí theo hộ ----------
     /**
-     * Assign a fee to one household.
-     * For a mandatory (per m2) fee the amount is always computed from the apartment area.
-     * For a voluntary fee amountDue is the contribution (default: the fee's suggested amount).
-     * With payNow=true the amount is also recorded as paid straight away.
+     * Gán một khoản thu cho một hộ.
+     * Phí bắt buộc (theo m2): số tiền luôn tính từ diện tích căn hộ.
+     * Khoản tự nguyện: amountDue là số tiền đóng góp (mặc định lấy số tiền gợi ý).
+     * payNow=true thì ghi nhận đã nộp luôn.
      */
     public record CollectionCreateRequest(
             @NotNull Long feeItemId,
@@ -76,7 +76,7 @@ public class FeeDtos {
             int totalHouseholds
     ) {}
 
-    // ---------- Payments ----------
+    // ---------- Nộp tiền ----------
     public record PaymentRequest(
             @NotNull @DecimalMin("0.01") @DecimalMax("100000000000") BigDecimal amount,
             @Size(max = 255) String note
@@ -97,7 +97,7 @@ public class FeeDtos {
             String note
     ) {}
 
-    // ---------- Payment notice for one household ----------
+    // ---------- Thông báo thu phí của một hộ ----------
     public record NoticeLine(
             Long collectionId,
             String feeItemName,

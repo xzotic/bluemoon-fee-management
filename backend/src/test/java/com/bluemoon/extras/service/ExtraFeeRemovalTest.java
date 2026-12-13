@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Deleting one month's fee item (parking, electricity, water, internet) with all its collections. */
+/** Xóa khoản thu của một tháng (gửi xe, điện, nước, internet) cùng khoản của các hộ. */
 class ExtraFeeRemovalTest {
 
     private final FeeItemRepository feeItemRepo = mock(FeeItemRepository.class);
@@ -111,7 +111,7 @@ class ExtraFeeRemovalTest {
         assertEquals(404, ex.getStatusCode().value());
     }
 
-    // ---- the two services only validate the input and hand over to the provider
+    // ---- hai service chỉ kiểm tra đầu vào rồi giao cho provider
 
     @Test
     void utilityServiceDeletesTheRequestedUtilityAndMonth() {

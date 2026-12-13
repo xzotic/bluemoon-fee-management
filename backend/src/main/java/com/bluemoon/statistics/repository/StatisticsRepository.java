@@ -10,8 +10,8 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 /**
- * Read-only queries for the statistics module across fee_items, fee_collections and fee_payments.
- * Uses separate FETCH queries per root table so collection amounts are never multiplied by payment joins.
+ * Truy vấn chỉ đọc của module thống kê trên fee_items, fee_collections và fee_payments.
+ * Mỗi bảng gốc một truy vấn FETCH riêng để số tiền không bị nhân lên khi join với các lần nộp.
  */
 @Repository
 public class StatisticsRepository {

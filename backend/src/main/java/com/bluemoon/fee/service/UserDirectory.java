@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Small helper to turn user ids into names and usernames into ids. */
+/** Hàm tiện ích: đổi id người dùng thành họ tên, và username thành id. */
 @Component
 public class UserDirectory {
 
@@ -20,7 +20,7 @@ public class UserDirectory {
         this.userRepository = userRepository;
     }
 
-    /** Full names of the given user ids (null ids are ignored). */
+    /** Họ tên theo danh sách id (bỏ qua id null). */
     public Map<Long, String> namesOf(Collection<Long> ids) {
         Set<Long> clean = ids.stream().filter(Objects::nonNull).collect(Collectors.toSet());
         if (clean.isEmpty()) {
@@ -30,7 +30,7 @@ public class UserDirectory {
                 .collect(Collectors.toMap(User::getId, User::getFullName));
     }
 
-    /** Id of the user with this username, or null if unknown. */
+    /** Id của người dùng có username này, hoặc null nếu không có. */
     public Long idOf(String username) {
         return userRepository.findByUsername(username).map(User::getId).orElse(null);
     }

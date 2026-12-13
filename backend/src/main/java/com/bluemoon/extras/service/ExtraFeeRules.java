@@ -8,27 +8,27 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Constants and small validators shared by the v2.0 services (one place for every business number). */
+/** Hằng số và hàm kiểm tra dùng chung cho các service v2.0 (mọi con số nghiệp vụ để một chỗ). */
 public final class ExtraFeeRules {
 
     private ExtraFeeRules() {}
 
-    // Vehicle types and monthly price per vehicle (VND), from the assignment statement.
+    // Loại xe và giá gửi mỗi xe một tháng (VNĐ), theo đề bài.
     public static final String MOTORBIKE = "MOTORBIKE";
     public static final String CAR = "CAR";
     public static final Set<String> VEHICLE_TYPES = Set.of(MOTORBIKE, CAR);
     public static final BigDecimal MOTORBIKE_FEE = new BigDecimal("70000.00");
     public static final BigDecimal CAR_FEE = new BigDecimal("1200000.00");
 
-    // New values written into fee_items.category / fee_items.billing_type by this module.
+    // Các giá trị mới mà module này ghi vào fee_items.category / fee_items.billing_type.
     public static final String PARKING = "PARKING";
     public static final String ELECTRICITY = "ELECTRICITY";
     public static final String WATER = "WATER";
     public static final String INTERNET = "INTERNET";
     public static final Set<String> UTILITY_TYPES = Set.of(ELECTRICITY, WATER, INTERNET);
-    /** Amount = sum of the household's registered vehicles. */
+    /** Số tiền = tổng phí các xe hộ đã đăng ký. */
     public static final String BILLING_PER_VEHICLE = "PER_VEHICLE";
-    /** Amount typed in by the board from the provider's notice. */
+    /** Số tiền ban quản lý nhập theo thông báo của nhà cung cấp. */
     public static final String BILLING_MANUAL = "MANUAL";
 
     private static final Pattern CYCLE = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
@@ -36,7 +36,7 @@ public final class ExtraFeeRules {
     public static String vehicleType(String raw) {
         String t = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         if (!VEHICLE_TYPES.contains(t)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid vehicle type. Allowed: " + VEHICLE_TYPES);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại xe không hợp lệ. Cho phép: " + VEHICLE_TYPES);
         }
         return t;
     }
@@ -44,7 +44,7 @@ public final class ExtraFeeRules {
     public static String utilityType(String raw) {
         String t = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
         if (!UTILITY_TYPES.contains(t)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid utility type. Allowed: " + UTILITY_TYPES);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Loại dịch vụ không hợp lệ. Cho phép: " + UTILITY_TYPES);
         }
         return t;
     }
@@ -52,7 +52,7 @@ public final class ExtraFeeRules {
     public static String billingCycle(String raw) {
         String c = raw == null ? "" : raw.trim();
         if (!CYCLE.matcher(c).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Billing cycle must look like 2026-11");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kỳ thu phải có dạng 2026-11");
         }
         return c;
     }

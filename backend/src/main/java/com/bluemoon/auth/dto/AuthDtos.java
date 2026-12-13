@@ -39,7 +39,7 @@ public class AuthDtos {
         String status
     ) {}
 
-    /** One account as listed on the account review screen. */
+    /** Một tài khoản trong danh sách ở màn hình duyệt tài khoản. */
     public record AccountResponse(
         Long id,
         String username,

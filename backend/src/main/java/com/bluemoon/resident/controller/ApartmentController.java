@@ -25,7 +25,7 @@ public class ApartmentController {
             @RequestParam(required = false) String roomCode,
             @RequestParam(required = false) Integer floor,
             @RequestParam(required = false) String type) {
-        // keyword matches room code or owner name; roomCode is kept as an alias for older callers
+        // keyword tìm theo mã phòng hoặc tên chủ sở hữu; roomCode giữ lại cho các lời gọi cũ
         String kw = keyword != null ? keyword : roomCode;
         if (kw != null || floor != null || type != null) {
             return ResponseEntity.ok(apartmentService.search(kw, floor, type));

@@ -22,7 +22,7 @@ public class ResidentService {
             "THUONG_TRU", "TAM_TRU", "TAM_VANG", "DA_CHUYEN_DI", "KHAC"
     );
 
-    /** Types of residency events that can be recorded in the history. */
+    /** Các loại biến động có thể ghi vào lịch sử. */
     private static final Set<String> ALLOWED_CHANGE_TYPES = Set.of(
             "TAM_TRU", "TAM_VANG", "TRO_VE", "CHUYEN_DEN", "CHUYEN_DI", "KHAC"
     );
@@ -69,7 +69,7 @@ public class ResidentService {
         validateStatus(req.residencyStatus());
         checkIdNumberUnique(req.idNumber(), null);
         Household household = householdRepository.findByIdWithApartment(req.householdId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
         Resident r = new Resident();
         r.setHousehold(household);
         apply(r, req);
@@ -83,7 +83,7 @@ public class ResidentService {
         Resident r = findWithDetails(id);
         if (!r.getHousehold().getId().equals(req.householdId())) {
             Household newHh = householdRepository.findByIdWithApartment(req.householdId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
             r.setHousehold(newHh);
         }
         apply(r, req);
@@ -93,21 +93,21 @@ public class ResidentService {
     @Transactional
     public void delete(Long id) {
         Resident r = findWithDetails(id);
-        residentRepository.delete(r); // history rows are removed by ON DELETE CASCADE
+        residentRepository.delete(r); // lịch sử biến động tự xóa nhờ ON DELETE CASCADE
     }
 
-    // ---------- Residency history (biến động nhân khẩu) ----------
+    // ---------- Lịch sử biến động nhân khẩu ----------
 
     @Transactional(readOnly = true)
     public List<ResidencyChangeResponse> listChanges(Long residentId) {
-        findWithDetails(residentId); // 404 if the resident does not exist
+        findWithDetails(residentId); // 404 nếu không có nhân khẩu này
         return changeRepository.findByResidentIdOrderByFromDateDescIdDesc(residentId).stream()
                 .map(this::toChangeResponse)
                 .toList();
     }
 
     /**
-     * Records one residency event with its dates and updates the resident's current status accordingly.
+     * Ghi một biến động kèm ngày và cập nhật tình trạng cư trú hiện tại của nhân khẩu.
      */
     @Transactional
     public ResidencyChangeResponse recordChange(Long residentId, ResidencyChangeRequest req, String username) {
@@ -116,10 +116,10 @@ public class ResidentService {
         String type = req.changeType() == null ? "" : req.changeType().trim().toUpperCase();
         if (!ALLOWED_CHANGE_TYPES.contains(type)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Invalid change type. Allowed: " + ALLOWED_CHANGE_TYPES);
+                    "Loại biến động không hợp lệ. Cho phép: " + ALLOWED_CHANGE_TYPES);
         }
         if (req.toDate() != null && req.toDate().isBefore(req.fromDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must not be before start date");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngày kết thúc không được trước ngày bắt đầu");
         }
 
         ResidencyChange c = new ResidencyChange();
@@ -138,7 +138,7 @@ public class ResidentService {
         return toChangeResponse(changeRepository.save(c));
     }
 
-    /** The residency status a resident has after an event of the given type (null = unchanged). */
+    /** Tình trạng cư trú sau một biến động loại này (null = giữ nguyên). */
     private String statusAfter(String changeType) {
         return switch (changeType) {
             case "TAM_TRU" -> "TAM_TRU";
@@ -151,13 +151,13 @@ public class ResidentService {
 
     private Resident findWithDetails(Long id) {
         return residentRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resident not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy nhân khẩu"));
     }
 
     private void validateStatus(String status) {
         if (status == null || !ALLOWED_STATUS.contains(status.trim().toUpperCase())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Invalid residency status. Allowed: " + ALLOWED_STATUS);
+                    "Tình trạng cư trú không hợp lệ. Cho phép: " + ALLOWED_STATUS);
         }
     }
 
@@ -167,7 +167,7 @@ public class ResidentService {
         }
         if (residentRepository.countByIdNumberExcluding(idNumber.trim(), excludeId) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "This ID number is already registered for another resident");
+                    "Số giấy tờ này đã được dùng cho nhân khẩu khác");
         }
     }
 

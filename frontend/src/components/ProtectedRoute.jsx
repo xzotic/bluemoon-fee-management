@@ -7,12 +7,12 @@ export default function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <p style={{ padding: 24 }}>Loading session...</p>;
+    return <p style={{ padding: 24 }}>Đang tải phiên đăng nhập...</p>;
   }
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  // Until another member accepts the account, this screen replaces the whole application.
+  // Khi chưa được duyệt, màn hình này thay cho toàn bộ ứng dụng.
   if (user.status !== "APPROVED") {
     return <PendingApprovalPage />;
   }

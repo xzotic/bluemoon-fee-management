@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { input } from "./theme";
 
 /**
- * Catches a page that crashes while rendering (for example data in an unexpected shape) so the user sees a
- * message and the menu keeps working, instead of a blank screen.
+ * Bắt lỗi khi một trang bị crash lúc render (ví dụ dữ liệu sai cấu trúc) để người dùng thấy thông báo
+ * và menu vẫn dùng được, thay vì màn hình trắng.
  */
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -16,7 +17,7 @@ export class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error("A page crashed while rendering:", error, info.componentStack);
+    console.error("Trang bị lỗi khi hiển thị:", error, info.componentStack);
   }
 
   render() {
@@ -44,7 +45,22 @@ export function PageHeader({ title, subtitle, actions }) {
   );
 }
 
-/** Segmented tab bar. tabs = [{ id, label }]; the page keeps the selected id in its own state. */
+/** Ô tìm nhanh trên một danh sách: lọc ngay khi gõ, không phân biệt dấu (xem utils/search.js). */
+export function SearchInput({ value, onChange, placeholder, style }) {
+  return (
+    <input
+      className="no-print"
+      type="search"
+      style={{ ...input, maxWidth: 380, marginBottom: 10, ...style }}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={placeholder}
+    />
+  );
+}
+
+/** Thanh tab. tabs = [{ id, label }]; trang tự giữ id đang chọn trong state của mình. */
 export function Tabs({ tabs, value, onChange }) {
   return (
     <div className="tabs no-print" role="tablist">
@@ -58,7 +74,7 @@ export function Tabs({ tabs, value, onChange }) {
   );
 }
 
-/** Grey placeholder rows shown inside a table body while its data is loading. */
+/** Các dòng xám giữ chỗ trong bảng khi dữ liệu đang tải. */
 export function SkeletonRows({ cols, rows = 5 }) {
   return Array.from({ length: rows }, (_, r) => (
     <tr key={r} aria-hidden="true">
@@ -74,8 +90,8 @@ export function SkeletonRows({ cols, rows = 5 }) {
 const PAGE_SIZES = [10, 25, 50];
 
 /**
- * Splits a list into pages. While the browser prints, the whole list is shown, so "In" still prints every row.
- *   const pager = usePagination(rows);   rows -> pager.items,   <Pagination pager={pager} /> under the table
+ * Chia danh sách thành trang. Khi in thì hiện toàn bộ danh sách, nên nút "In" vẫn in đủ mọi dòng.
+ *   const pager = usePagination(rows);   rows -> pager.items,   <Pagination pager={pager} /> đặt dưới bảng
  */
 export function usePagination(items, initialSize = 10) {
   const [page, setPage] = useState(1);

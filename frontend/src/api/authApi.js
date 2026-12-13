@@ -12,9 +12,9 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// 401: the session expired or the token is no longer valid. Drop it and go back to the sign-in page.
-// 403: the account lost its approval while signed in. AuthContext reloads the profile, and the
-//      waiting-for-approval screen takes over.
+// 401: phiên đăng nhập hết hạn hoặc token không còn hợp lệ -> xóa token, quay về trang đăng nhập.
+// 403: tài khoản bị thu hồi duyệt khi đang đăng nhập -> AuthContext tải lại hồ sơ và
+//      màn hình chờ duyệt sẽ hiện ra.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -41,7 +41,7 @@ export const authApi = {
   changePassword: (payload) => api.put("/auth/change-password", payload).then((r) => r.data),
 };
 
-// Account review: any approved account can accept or reject the others.
+// Duyệt tài khoản: tài khoản đã duyệt nào cũng duyệt hoặc từ chối được người khác.
 export const accountApi = {
   list: (params) => api.get("/accounts", { params }).then((r) => r.data),
   pendingCount: () => api.get("/accounts/pending-count").then((r) => r.data.count),

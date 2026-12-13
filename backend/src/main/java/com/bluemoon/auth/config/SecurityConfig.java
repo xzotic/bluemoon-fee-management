@@ -63,8 +63,8 @@ public class SecurityConfig {
                                     var auth = new UsernamePasswordAuthenticationToken(
                                             user.getUsername(),
                                             null,
-                                            // The authority is the account status, read from the database on every request,
-                                            // so an approval or rejection takes effect at once.
+                                            // Quyền chính là trạng thái tài khoản, đọc lại từ DB ở mỗi request
+                                            // nên duyệt hay từ chối đều có hiệu lực ngay.
                                             List.of(new SimpleGrantedAuthority("ROLE_" + user.getStatus()))
                                     );
                                     SecurityContextHolder.getContext().setAuthentication(auth);
@@ -84,13 +84,13 @@ public class SecurityConfig {
             .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register").permitAll()
-                // Spring forwards errors (404, 403...) to /error. Without this the real status is hidden behind a 401.
+                // Spring chuyển lỗi (404, 403...) sang /error. Không mở đường này thì mọi lỗi đều thành 401.
                 .requestMatchers("/error").permitAll()
-                // Pending or rejected accounts may still sign in, but they can only see and edit their own
-                // profile (the frontend shows them the "waiting for approval" screen).
+                // Tài khoản chờ duyệt hoặc bị từ chối vẫn đăng nhập được nhưng chỉ xem/sửa hồ sơ của mình
+                // (frontend hiện màn hình "đang chờ duyệt").
                 .requestMatchers("/api/v1/auth/**").authenticated()
-                // Everything else (residents, fees, statistics, v2.0 services, account review) is open to
-                // every APPROVED account: there are no separate admin rights.
+                // Còn lại (cư dân, khoản thu, thống kê, dịch vụ v2.0, duyệt tài khoản) mở cho mọi tài khoản
+                // APPROVED, không chia quyền admin riêng.
                 .anyRequest().hasRole(User.STATUS_APPROVED)
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

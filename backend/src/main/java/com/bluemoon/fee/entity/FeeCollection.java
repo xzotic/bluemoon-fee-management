@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** What one household owes for one fee item, and how much of it has been paid so far. */
+/** Số tiền một hộ phải nộp cho một khoản thu và số đã nộp đến hiện tại. */
 @Entity
 @Table(name = "fee_collections")
 public class FeeCollection {
@@ -28,15 +28,15 @@ public class FeeCollection {
     @Column(name = "amount_paid", nullable = false, precision = 12, scale = 2)
     private BigDecimal amountPaid = BigDecimal.ZERO;
 
-    /** UNPAID, PARTIAL or PAID. */
+    /** UNPAID, PARTIAL hoặc PAID. */
     @Column(nullable = false, length = 20)
     private String status = "UNPAID";
 
-    /** Time of the most recent payment. */
+    /** Thời điểm nộp gần nhất. */
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
-    /** User id of whoever recorded the most recent payment. */
+    /** Id người ghi nhận lần nộp gần nhất. */
     @Column(name = "collected_by")
     private Long collectedBy;
 

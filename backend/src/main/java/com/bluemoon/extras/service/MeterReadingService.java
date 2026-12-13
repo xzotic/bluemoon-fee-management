@@ -22,10 +22,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Electricity and water are billed from meter readings: the office types the new index of every
- * household, the system takes the old index from the previous month, prices the consumption with the
- * progressive price list (tiers, then VAT and environment fee) and creates the household's collection.
- * Internet has no meter, so it stays a typed amount (see {@link UtilityBillService}).
+ * Tiền điện, nước tính theo chỉ số công tơ: ban quản lý nhập chỉ số mới của từng hộ, hệ thống lấy
+ * chỉ số cũ từ tháng trước, tính tiền theo bảng giá bậc thang (các bậc, rồi VAT và phí môi trường)
+ * và tạo khoản thu cho hộ. Internet không có công tơ nên vẫn nhập số tiền (xem {@link UtilityBillService}).
  */
 @Service
 public class MeterReadingService {
@@ -57,7 +56,7 @@ public class MeterReadingService {
         this.utilityBillService = utilityBillService;
     }
 
-    /** The price list in force for one metered utility. */
+    /** Bảng giá đang áp dụng cho điện hoặc nước. */
     @Transactional(readOnly = true)
     public TariffView tariff(String utilityType) {
         String type = meteredType(utilityType);
@@ -73,7 +72,7 @@ public class MeterReadingService {
                 setting.getNote(), tiers);
     }
 
-    /** The sheet for one month: every household with the old index filled in from last month. */
+    /** Bảng chốt của một tháng: mọi hộ, chỉ số cũ lấy từ tháng trước. */
     @Transactional(readOnly = true)
     public List<MeterRow> list(String utilityType, String billingCycle) {
         String type = meteredType(utilityType);
@@ -96,7 +95,7 @@ public class MeterReadingService {
                     h.getApartment().getFloorNumber(),
                     h.getHeadOfHousehold(),
                     previous,
-                    last == null, // only a household's first reading needs the starting index typed in
+                    last == null, // chỉ lần chốt đầu tiên mới phải nhập chỉ số ban đầu
                     now == null ? null : now.getCurrentIndex(),
                     now == null ? null : now.getConsumption(),
                     now == null ? null : now.getAmount(),
@@ -108,9 +107,8 @@ public class MeterReadingService {
     }
 
     /**
-     * Saves the readings typed in and creates or updates the households' collections. A household that
-     * already paid keeps its reading and bill (reported as a warning); the others are all or nothing:
-     * one bad index rejects the whole request and nothing is saved.
+     * Lưu chỉ số vừa nhập và tạo/cập nhật khoản thu của các hộ. Hộ đã nộp tiền giữ nguyên chỉ số và hóa đơn
+     * (báo lại dưới dạng cảnh báo); các hộ còn lại lưu cả hoặc không: một chỉ số sai là cả yêu cầu bị từ chối.
      */
     @Transactional
     public UtilitySaveResult save(MeterSaveRequest req, String username) {
@@ -124,7 +122,7 @@ public class MeterReadingService {
         Map<Long, MeterEntry> entries = new LinkedHashMap<>();
         for (MeterEntry e : req.entries()) {
             if (e.currentIndex() == null) {
-                continue; // nothing typed for this household
+                continue; // hộ này không nhập gì
             }
             if (entries.put(e.householdId(), e) != null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Một hộ xuất hiện hai lần trong danh sách");
@@ -159,7 +157,7 @@ public class MeterReadingService {
                 continue;
             }
             if (later.contains(h.getId())) {
-                // The next month started from this index; changing it would leave that month's bill wrong.
+                // Tháng sau đã tính từ chỉ số này; sửa nó thì hóa đơn tháng sau sẽ sai.
                 warnings.add(room + ": tháng sau đã có chỉ số nên không đổi được chỉ số tháng này");
                 continue;
             }
@@ -191,7 +189,7 @@ public class MeterReadingService {
             if (bill.total().signum() > 0) {
                 bills.add(new UtilityEntry(h.getId(), bill.total()));
             } else if (collection != null) {
-                toRemove.add(collection); // consumption became zero: there is nothing left to collect
+                toRemove.add(collection); // lượng dùng về 0, không còn gì để thu
             }
         }
 
@@ -213,8 +211,8 @@ public class MeterReadingService {
     }
 
     /**
-     * Deletes one month's bills of a utility and, for electricity and water, that month's readings, in one
-     * transaction. Refused while a later month continues from these readings.
+     * Xóa hóa đơn một tháng của một dịch vụ, với điện/nước thì xóa cả chỉ số tháng đó, trong cùng một transaction.
+     * Không cho xóa khi tháng sau đang tính tiếp từ các chỉ số này.
      */
     @Transactional
     public DeleteFeeResult deleteBills(String utilityType, String billingCycle) {
@@ -233,7 +231,7 @@ public class MeterReadingService {
         return result;
     }
 
-    /** Called after a month's bills were deleted, so its readings do not linger as "last month's index". */
+    /** Gọi sau khi xóa hóa đơn của tháng, để chỉ số tháng đó không còn bị lấy làm "chỉ số tháng trước". */
     @Transactional
     public void clearIfMetered(String utilityType, String billingCycle) {
         String type = ExtraFeeRules.utilityType(utilityType);
@@ -252,8 +250,7 @@ public class MeterReadingService {
     }
 
     /**
-     * Replaces the price list of electricity or water. Bills already saved keep their amount; the new prices
-     * apply the next time readings are saved.
+     * Thay bảng giá điện hoặc nước. Hóa đơn đã lưu giữ nguyên số tiền; giá mới áp dụng từ lần lưu chỉ số tiếp theo.
      */
     @Transactional
     public TariffView updateTariff(TariffUpdateRequest req) {
@@ -284,7 +281,7 @@ public class MeterReadingService {
         setting.setNote(req.note() == null || req.note().isBlank() ? null : req.note().trim());
         settingRepository.save(setting);
 
-        // Delete first and flush: (utility_type, tier_no) is unique, and Hibernate would otherwise insert first.
+        // Xóa rồi flush trước: (utility_type, tier_no) là unique, nếu không Hibernate sẽ insert trước khi xóa.
         tariffRepository.deleteAll(tariffRepository.findByUtilityTypeOrderByTierNo(type));
         tariffRepository.flush();
         List<UtilityTariff> rows = new ArrayList<>();
@@ -317,12 +314,12 @@ public class MeterReadingService {
         return map;
     }
 
-    /** Each household's latest reading from a month earlier than {@code cycle}. */
+    /** Chỉ số gần nhất của mỗi hộ ở các tháng trước {@code cycle}. */
     private Map<Long, MeterReading> lastReadingBefore(String type, String cycle) {
         Map<Long, MeterReading> map = new HashMap<>();
         for (MeterReading r : readingRepository
                 .findByUtilityTypeAndBillingCycleLessThanOrderByBillingCycleDesc(type, cycle)) {
-            map.putIfAbsent(r.getHouseholdId(), r); // newest first, so the first one wins
+            map.putIfAbsent(r.getHouseholdId(), r); // đã sắp mới nhất trước nên lấy bản đầu tiên
         }
         return map;
     }

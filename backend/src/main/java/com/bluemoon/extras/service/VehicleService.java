@@ -43,7 +43,7 @@ public class VehicleService {
         String type = ExtraFeeRules.vehicleType(req.vehicleType());
         String plate = ExtraFeeRules.licensePlate(req.licensePlate());
         if (vehicleRepository.existsByLicensePlate(plate)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "License plate is already registered");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Biển số này đã được đăng ký");
         }
         Vehicle v = new Vehicle();
         v.setHousehold(findHousehold(req.householdId()));
@@ -58,7 +58,7 @@ public class VehicleService {
         String type = ExtraFeeRules.vehicleType(req.vehicleType());
         String plate = ExtraFeeRules.licensePlate(req.licensePlate());
         if (vehicleRepository.existsByLicensePlateAndIdNot(plate, id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "License plate is already registered");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Biển số này đã được đăng ký");
         }
         v.setHousehold(findHousehold(req.householdId()));
         v.setVehicleType(type);
@@ -66,7 +66,7 @@ public class VehicleService {
         return toResponse(vehicleRepository.save(v));
     }
 
-    /** Fees already generated for past months are not touched; only the next generation sees the change. */
+    /** Phí đã tạo cho các tháng trước không bị ảnh hưởng; lần tạo phí sau mới tính theo thay đổi này. */
     @Transactional
     public void delete(Long id) {
         vehicleRepository.delete(find(id));
@@ -74,12 +74,12 @@ public class VehicleService {
 
     private Vehicle find(Long id) {
         return vehicleRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy xe"));
     }
 
     private Household findHousehold(Long id) {
         return householdRepository.findByIdWithApartment(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Household not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy hộ"));
     }
 
     private static String blankToNull(String s) {

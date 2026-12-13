@@ -3,7 +3,7 @@ package com.bluemoon.extras.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-/** One tier of a price list. It prices the quantities in (fromQty, toQty]; a null toQty means "and above". */
+/** Một bậc giá, áp cho lượng dùng trong khoảng (fromQty, toQty]; toQty null nghĩa là "trở lên". */
 @Entity
 @Table(name = "utility_tariffs")
 public class UtilityTariff {

@@ -1,8 +1,7 @@
 import React from "react";
 import { MoonMark } from "./Layout";
 
-// Three towers at night with lit windows: fills the middle of the side panel. Drawn here (no image file),
-// with a fixed pattern of lit windows so it looks the same on every visit.
+// Trang trí giao diện
 const TOWERS = [
   { x: 34, y: 92, w: 72, cols: 4 },
   { x: 122, y: 34, w: 96, cols: 5, crown: true },
@@ -55,7 +54,7 @@ function SkylineArt() {
   );
 }
 
-// Glowing crescent moon with a few sparkles, for the top-right corner of the side panel.
+// Trăng khuyết phát sáng kèm vài ngôi sao, đặt ở góc trên bên phải của panel.
 const SPARKLES = [[22, 30, 5], [118, 24, 4], [128, 92, 6], [30, 112, 3.5]];
 
 function MoonGlow() {
@@ -69,7 +68,7 @@ function MoonGlow() {
         </radialGradient>
       </defs>
       <circle cx="78" cy="68" r="64" fill="url(#moonHalo)" />
-      {/* same crescent as the logo (24x24 path), scaled up */}
+      {/* cùng hình trăng với logo (path 24x24), phóng to */}
       <path transform="translate(48 38) scale(2.6)" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" className="moon" />
       {SPARKLES.map(([x, y, s], i) => (
         <path key={i} className="sparkle" style={{ animationDelay: `${i * 0.9}s` }}
@@ -79,7 +78,7 @@ function MoonGlow() {
   );
 }
 
-// Shared frame for the sign-in and register pages: night panel on the left, form on the right.
+// Khung chung cho trang đăng nhập và đăng ký: panel nền đêm bên trái, form bên phải.
 export default function AuthShell({ children }) {
   return (
     <div className="auth">

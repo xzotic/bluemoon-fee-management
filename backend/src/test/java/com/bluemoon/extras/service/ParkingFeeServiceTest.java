@@ -73,7 +73,7 @@ class ParkingFeeServiceTest {
         return new BigDecimal(expected).compareTo(actual) == 0;
     }
 
-    /** Records what the service passes to saveAll. */
+    /** Ghi lại những gì service truyền vào saveAll. */
     private List<FeeCollection> captureSaves() {
         List<FeeCollection> saved = new ArrayList<>();
         when(collectionRepo.saveAll(any())).thenAnswer(inv -> {

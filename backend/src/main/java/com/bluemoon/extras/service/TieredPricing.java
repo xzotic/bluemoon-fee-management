@@ -7,12 +7,11 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Progressive (bậc thang) pricing, the way electricity and water bills are computed in Vietnam:
- * every tier only prices the part of the consumption that falls inside it, then VAT and the
- * environment fee are added on top of the total. Pure calculation, no Spring, so it is easy to test.
+ * Tính giá bậc thang như hóa đơn điện, nước ở Việt Nam: mỗi bậc chỉ tính phần lượng dùng nằm trong bậc đó,
+ * sau đó cộng VAT và phí môi trường trên tổng. Chỉ là phép tính, không dùng Spring, nên dễ test.
  *
- * A tier covers the quantities in (from, to]; {@code to == null} means "and above".
- * Money is rounded to whole dong, half up, line by line and for each surcharge, like a printed bill.
+ * Một bậc áp cho khoảng (from, to]; {@code to == null} nghĩa là "trở lên".
+ * Tiền làm tròn đến đồng (làm tròn nửa lên) theo từng dòng và từng khoản phụ phí, giống hóa đơn in ra.
  */
 public final class TieredPricing {
 
@@ -20,7 +19,7 @@ public final class TieredPricing {
 
     public record Tier(BigDecimal from, BigDecimal to, BigDecimal unitPrice) {}
 
-    /** One printed line: how much was used in a tier, at what price, and what it costs. */
+    /** Một dòng trên hóa đơn: lượng dùng trong bậc, đơn giá và thành tiền. */
     public record Line(BigDecimal quantity, BigDecimal unitPrice, BigDecimal amount) {}
 
     public record Bill(
@@ -33,7 +32,7 @@ public final class TieredPricing {
 
     public static Bill price(List<Tier> tiers, BigDecimal consumption, BigDecimal vatPercent, BigDecimal envFeePercent) {
         if (consumption == null || consumption.signum() < 0) {
-            throw new IllegalArgumentException("Consumption must not be negative");
+            throw new IllegalArgumentException("Lượng tiêu thụ không được âm");
         }
         List<Tier> sorted = new ArrayList<>(tiers);
         sorted.sort(Comparator.comparing(Tier::from));

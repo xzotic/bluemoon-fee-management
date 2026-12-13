@@ -3,7 +3,7 @@ package com.bluemoon.extras.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-/** Unit and surcharges of one metered utility (VAT and environment fee are percentages of the tier total). */
+/** Đơn vị tính và phụ phí của điện/nước (VAT và phí môi trường tính theo % tổng tiền các bậc). */
 @Entity
 @Table(name = "utility_settings")
 public class UtilitySetting {

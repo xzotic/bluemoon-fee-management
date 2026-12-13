@@ -30,11 +30,11 @@ public class User {
     @Column(length = 20)
     private String phone;
 
-    /** PENDING (just registered), APPROVED (full access) or REJECTED. */
+    /** PENDING (mới đăng ký), APPROVED (dùng được mọi chức năng) hoặc REJECTED. */
     @Column(nullable = false, length = 20)
     private String status = STATUS_PENDING;
 
-    /** Id of the approved account that accepted or rejected this one. */
+    /** Id của tài khoản đã duyệt hoặc từ chối tài khoản này. */
     @Column(name = "reviewed_by")
     private Long reviewedBy;
 

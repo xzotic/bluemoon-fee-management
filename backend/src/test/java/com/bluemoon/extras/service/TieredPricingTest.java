@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Progressive pricing. The electricity figures are the 5-tier residential tariff in force from 01/11/2026. */
+/** Giá bậc thang. Số liệu điện là biểu giá sinh hoạt 5 bậc áp dụng từ 01/11/2026. */
 class TieredPricingTest {
 
     private static BigDecimal n(String v) {
@@ -35,7 +35,7 @@ class TieredPricingTest {
 
     @Test
     void pricesEachTierOnlyForTheKilowattHoursInsideIt() {
-        // 100 kWh at 1.901 + 100 kWh at 2.289 + 100 kWh at 2.894, the example EVN published
+        // 100 kWh giá 1.901 + 100 kWh giá 2.289 + 100 kWh giá 2.894, theo ví dụ EVN công bố
         Bill bill = TieredPricing.price(electricity, n("300"), n("0"), n("0"));
 
         assertEquals(3, bill.lines().size());
@@ -55,7 +55,7 @@ class TieredPricingTest {
 
     @Test
     void addsVatAndEnvironmentFeeForWater() {
-        // 10 m3 at 8.500 + 5 m3 at 9.900 = 134.500; VAT 5% = 6.725; environment fee 10% = 13.450
+        // 10 m3 giá 8.500 + 5 m3 giá 9.900 = 134.500; VAT 5% = 6.725; phí môi trường 10% = 13.450
         Bill bill = TieredPricing.price(water, n("15"), n("5"), n("10"));
 
         assertMoney("134500", bill.base());
@@ -67,7 +67,7 @@ class TieredPricingTest {
     @Test
     void theLastKilowattHourOfATierStillBelongsToThatTier() {
         assertMoney("190100", TieredPricing.price(electricity, n("100"), n("0"), n("0")).base());
-        // the 101st kWh is the first one of tier 2
+        // kWh thứ 101 là kWh đầu tiên của bậc 2
         assertMoney("192389", TieredPricing.price(electricity, n("101"), n("0"), n("0")).base());
     }
 
@@ -79,7 +79,7 @@ class TieredPricingTest {
 
     @Test
     void acceptsDecimalConsumption() {
-        // 10 m3 at 8.500 + 2,5 m3 at 9.900
+        // 10 m3 giá 8.500 + 2,5 m3 giá 9.900
         assertMoney("109750", TieredPricing.price(water, n("12.5"), n("0"), n("0")).base());
     }
 

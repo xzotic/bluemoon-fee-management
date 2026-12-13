@@ -47,6 +47,6 @@ public class AuthController {
             Authentication authentication,
             @Valid @RequestBody ChangePasswordRequest request) {
         authService.changePassword(authentication.getName(), request);
-        return ResponseEntity.ok(Map.of("message", "Password updated successfully"));
+        return ResponseEntity.ok(Map.of("message", "Đã đổi mật khẩu"));
     }
 }
