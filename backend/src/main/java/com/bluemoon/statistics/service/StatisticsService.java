@@ -96,11 +96,38 @@ public class StatisticsService {
         List<FeePayment> allPayments = statisticsRepository.findAllPaymentsWithDetails();
 
         boolean voluntaryOnlyScope = isVoluntaryOnlyScope(filter);
-
-        if (mode == DateMode.PAYMENT_DATE) {
-            return buildPaymentDateOverview(filter, allPayments, voluntaryOnlyScope);
+        OverviewResponse byPeriod = buildBillingOverview(filter, allCollections, allPayments, voluntaryOnlyScope);
+        if (mode != DateMode.PAYMENT_DATE) {
+            return byPeriod;
         }
 
+        // Theo ngày thực thu: chỉ số tiền đã thu đi theo ngày nộp. Phải thu, còn nợ và số hộ vẫn tính theo kỳ
+        // của khoản thu với cùng bộ lọc; nếu lấy từ danh sách lần nộp thì các khoản chưa ai nộp sẽ bị mất.
+        OverviewResponse cash = buildPaymentDateOverview(filter, allPayments, voluntaryOnlyScope);
+        return new OverviewResponse(
+                byPeriod.totalDue(),
+                cash.totalCollected(),
+                byPeriod.totalRemaining(),
+                byPeriod.collectionRate(),
+                cash.voluntaryCollected(),
+                cash.totalCollectedAll(),
+                byPeriod.totalHouseholds(),
+                byPeriod.completedHouseholds(),
+                byPeriod.partialHouseholds(),
+                byPeriod.unpaidHouseholds(),
+                byPeriod.incompleteHouseholds(),
+                byPeriod.householdCompletionRate(),
+                cash.voluntaryParticipatingHouseholds(),
+                cash.paymentCount(),
+                DateMode.PAYMENT_DATE.name(),
+                voluntaryOnlyScope);
+    }
+
+    private OverviewResponse buildBillingOverview(
+            StatisticsFilter filter,
+            List<FeeCollection> allCollections,
+            List<FeePayment> allPayments,
+            boolean voluntaryOnlyScope) {
         List<FeeCollection> matched = filterCollectionsForBillingMode(allCollections, filter, false);
         Map<Long, List<FeePayment>> paymentsByCollection = groupPaymentsByCollection(allPayments);
 
@@ -151,7 +178,7 @@ public class StatisticsService {
                 rate(counts.completed, counts.total),
                 voluntaryHouseholds.size(),
                 paymentCount,
-                mode.name(),
+                DateMode.BILLING_PERIOD.name(),
                 voluntaryOnlyScope
         );
     }
@@ -226,10 +253,59 @@ public class StatisticsService {
         List<FeeCollection> allCollections = statisticsRepository.findAllCollectionsWithDetails();
         List<FeePayment> allPayments = statisticsRepository.findAllPaymentsWithDetails();
 
-        if (mode == DateMode.PAYMENT_DATE) {
-            return buildPaymentDateCategoryStats(filter, allPayments);
+        List<CategoryStatItem> byPeriod = buildBillingCategoryStats(filter, allCollections, allPayments);
+        if (mode != DateMode.PAYMENT_DATE) {
+            return byPeriod;
         }
 
+        // Giống phần tổng quan: tiền thu theo ngày nộp, còn phải thu / còn nợ / số hộ theo kỳ của khoản thu.
+        // Loại phí bắt buộc chưa có lần nộp nào trong khoảng ngày vẫn hiện, với số đã thu bằng 0.
+        Map<String, CategoryStatItem> cashByCategory = new LinkedHashMap<>();
+        for (CategoryStatItem item : buildPaymentDateCategoryStats(filter, allPayments)) {
+            cashByCategory.put(item.category(), item);
+        }
+        List<CategoryStatItem> result = new ArrayList<>();
+        for (CategoryStatItem period : byPeriod) {
+            CategoryStatItem cash = cashByCategory.remove(period.category());
+            if (!period.mandatory()) {
+                if (cash != null) {
+                    result.add(cash);
+                }
+                continue;
+            }
+            result.add(new CategoryStatItem(
+                    period.category(),
+                    period.categoryLabel(),
+                    period.billingType(),
+                    true,
+                    period.feeItemCount(),
+                    period.collectionCount(),
+                    period.totalDue(),
+                    cash != null ? cash.totalCollected() : BigDecimal.ZERO,
+                    period.totalRemaining(),
+                    period.collectionRate(),
+                    cash != null ? cash.participatingHouseholds() : 0,
+                    period.completedHouseholds(),
+                    period.incompleteHouseholds(),
+                    cash != null ? cash.paymentCount() : 0));
+        }
+        // Tiền về trong khoảng ngày cho loại phí không có khoản nào thuộc kỳ đang lọc (ví dụ nộp trễ phí tháng trước):
+        // chỉ giữ số đã thu, không gán phải thu / còn nợ của kỳ khác vào đây.
+        for (CategoryStatItem cash : cashByCategory.values()) {
+            result.add(!cash.mandatory() ? cash : new CategoryStatItem(
+                    cash.category(), cash.categoryLabel(), cash.billingType(), true,
+                    cash.feeItemCount(), cash.collectionCount(),
+                    BigDecimal.ZERO, cash.totalCollected(), BigDecimal.ZERO, 0.0,
+                    cash.participatingHouseholds(), 0, 0, cash.paymentCount()));
+        }
+        result.sort(Comparator.comparing(CategoryStatItem::totalCollected).reversed());
+        return result;
+    }
+
+    private List<CategoryStatItem> buildBillingCategoryStats(
+            StatisticsFilter filter,
+            List<FeeCollection> allCollections,
+            List<FeePayment> allPayments) {
         List<FeeCollection> matched = filterCollectionsForBillingMode(allCollections, filter, false);
         Map<Long, List<FeePayment>> paymentsByCollection = groupPaymentsByCollection(allPayments);
 

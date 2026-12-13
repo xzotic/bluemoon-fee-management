@@ -281,7 +281,15 @@ export default function StatisticsPage() {
     }
     setError("");
     setSelectedCampaign(null);
-    setTableFilter((prev) => ({ ...prev, page: 0 }));
+    const toCash = draftFilter.dateMode === "PAYMENT_DATE";
+    const hiddenSort = ["amountDue", "amountRemaining", "status"];
+    setTableFilter((prev) => ({
+      ...prev,
+      page: 0,
+      // Ở chế độ ngày thực thu, lọc trạng thái và các cột về nợ bị ẩn nên không áp dụng nữa
+      status: toCash ? "" : prev.status,
+      ...(toCash && hiddenSort.includes(prev.sortBy) ? { sortBy: "roomCode", sortDir: "asc" } : {}),
+    }));
     setAppliedFilter({ ...draftFilter });
   };
 
@@ -558,7 +566,44 @@ export default function StatisticsPage() {
       {loadingDashboard && <div style={box}>Đang tải dữ liệu thống kê...</div>}
 
       {/* Thẻ số liệu tổng quan */}
-      {!loadingDashboard && overview && (
+      {/* Theo ngày thực thu: chỉ hiện tiền đã về quỹ; các chỉ số về nợ thuộc chế độ Theo kỳ khoản thu */}
+      {!loadingDashboard && overview && isPaymentDateMode && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+            gap: 12,
+            marginBottom: 16,
+          }}
+        >
+          <KpiCard
+            title="Tổng tiền thực thu"
+            value={moneyVnd(overview.totalCollectedAll)}
+            subtext="Tiền về quỹ trong khoảng thời gian đã chọn"
+            accent="#1d4ed8"
+          />
+          <KpiCard
+            title="Phí bắt buộc đã thu"
+            value={moneyVnd(overview.totalCollected)}
+            subtext="Dịch vụ, quản lý, gửi xe, điện, nước, internet"
+            accent="#334155"
+          />
+          <KpiCard
+            title="Đóng góp tự nguyện đã nhận"
+            value={moneyVnd(overview.voluntaryCollected)}
+            subtext={`${overview.voluntaryParticipatingHouseholds} hộ tham gia`}
+            accent="#15803d"
+          />
+          <KpiCard
+            title="Số lượt nộp tiền"
+            value={`${overview.paymentCount} lượt`}
+            subtext="Số lần nộp tiền được ghi nhận"
+            accent="#0284c7"
+          />
+        </div>
+      )}
+
+      {!loadingDashboard && overview && !isPaymentDateMode && (
         <>
           <div
             style={{
@@ -575,7 +620,7 @@ export default function StatisticsPage() {
                 overview.voluntaryOnlyScope
                   ? "Khoản tự nguyện không áp chỉ tiêu nợ"
                   : isPaymentDateMode
-                  ? "Theo các khoản bắt buộc có giao dịch trong kỳ"
+                  ? "Tính theo kỳ của khoản thu, giống chế độ Theo kỳ khoản thu"
                   : "Phí dịch vụ, quản lý và các khoản bắt buộc"
               }
               accent="#334155"
@@ -708,7 +753,8 @@ export default function StatisticsPage() {
             )}
           </div>
 
-          {/* Biểu đồ 3: tình hình nộp của các hộ */}
+          {/* Biểu đồ 3: tình hình nộp của các hộ (chỉ ở chế độ theo kỳ, vì là số liệu về nợ) */}
+          {!isPaymentDateMode && (
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
             <h3 style={{ marginTop: 0 }}>3. Tình hình thanh toán của các hộ (phí bắt buộc)</h3>
             {paymentStatusChartData.length === 0 ? (
@@ -731,6 +777,7 @@ export default function StatisticsPage() {
               </div>
             )}
           </div>
+          )}
 
           {/* Biểu đồ 4: các đợt đóng góp */}
           <div style={{ ...box, marginBottom: 0, minWidth: 0 }}>
@@ -777,10 +824,20 @@ export default function StatisticsPage() {
                 <tr>
                   <th style={thStyle}>Loại phí</th>
                   <th style={thStyle}>Tính chất</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>Phải thu</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>Đã thu</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>Còn thiếu</th>
-                  <th style={{ ...thStyle, textAlign: "right" }}>Tỷ lệ / Tham gia</th>
+                  {isPaymentDateMode ? (
+                    <>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Đã thu</th>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Số hộ nộp</th>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Số lượt nộp</th>
+                    </>
+                  ) : (
+                    <>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Phải thu</th>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Đã thu</th>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Còn thiếu</th>
+                      <th style={{ ...thStyle, textAlign: "right" }}>Tỷ lệ / Tham gia</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -790,6 +847,14 @@ export default function StatisticsPage() {
                       <strong>{cat.categoryLabel}</strong>
                     </td>
                     <td style={tdStyle}>{cat.mandatory ? "Bắt buộc" : "Tự nguyện"}</td>
+                    {isPaymentDateMode ? (
+                      <>
+                        <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600 }}>{moneyVnd(cat.totalCollected)}</td>
+                        <td style={{ ...tdStyle, textAlign: "right" }}>{cat.participatingHouseholds} hộ</td>
+                        <td style={{ ...tdStyle, textAlign: "right" }}>{cat.paymentCount} lượt</td>
+                      </>
+                    ) : (
+                    <>
                     <td style={{ ...tdStyle, textAlign: "right" }}>
                       {cat.mandatory && cat.totalDue !== null ? moneyVnd(cat.totalDue) : "Không bắt buộc"}
                     </td>
@@ -802,6 +867,8 @@ export default function StatisticsPage() {
                     <td style={{ ...tdStyle, textAlign: "right" }}>
                       {cat.mandatory ? `${cat.collectionRate}%` : `${cat.participatingHouseholds} hộ tham gia`}
                     </td>
+                    </>
+                    )}
                   </tr>
                 ))}
                 {categoryStats.length === 0 && (
@@ -963,6 +1030,7 @@ export default function StatisticsPage() {
                 Tìm
               </button>
             </form>
+            {!isPaymentDateMode && (
             <select
               style={{ ...inputStyle, width: 170 }}
               value={tableFilter.status}
@@ -973,6 +1041,7 @@ export default function StatisticsPage() {
               <option value="PARTIAL">Thanh toán một phần</option>
               <option value="UNPAID">Chưa thanh toán</option>
             </select>
+            )}
             <select
               style={{ ...inputStyle, width: 110 }}
               value={tableFilter.size}
@@ -1008,18 +1077,22 @@ export default function StatisticsPage() {
                 <th style={{ ...thStyle, cursor: "pointer" }} onClick={() => handleSort("periodLabel")}>
                   Tháng / Đợt thu{sortIndicator("periodLabel")}
                 </th>
+                {!isPaymentDateMode && (
                 <th
                   style={{ ...thStyle, textAlign: "right", cursor: "pointer" }}
                   onClick={() => handleSort("amountDue")}
                 >
                   Phải đóng{sortIndicator("amountDue")}
                 </th>
+                )}
                 <th
                   style={{ ...thStyle, textAlign: "right", cursor: "pointer" }}
                   onClick={() => handleSort("amountPaid")}
                 >
-                  Đã đóng{sortIndicator("amountPaid")}
+                  {isPaymentDateMode ? "Đã nộp trong khoảng" : "Đã đóng"}{sortIndicator("amountPaid")}
                 </th>
+                {!isPaymentDateMode && (
+                <>
                 <th
                   style={{ ...thStyle, textAlign: "right", cursor: "pointer" }}
                   onClick={() => handleSort("amountRemaining")}
@@ -1029,6 +1102,8 @@ export default function StatisticsPage() {
                 <th style={{ ...thStyle, cursor: "pointer" }} onClick={() => handleSort("status")}>
                   Trạng thái{sortIndicator("status")}
                 </th>
+                </>
+                )}
                 <th style={{ ...thStyle, cursor: "pointer" }} onClick={() => handleSort("lastPaidAt")}>
                   GD gần nhất{sortIndicator("lastPaidAt")}
                 </th>
@@ -1044,22 +1119,28 @@ export default function StatisticsPage() {
                   <td style={tdStyle}>{r.feeItemName}</td>
                   <td style={tdStyle}>{r.categoryLabel}</td>
                   <td style={tdStyle}>{r.periodLabel}</td>
+                  {!isPaymentDateMode && (
                   <td style={{ ...tdStyle, textAlign: "right" }}>
                     {r.amountDue !== null ? moneyVnd(r.amountDue) : "Tự nguyện"}
                   </td>
+                  )}
                   <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600 }}>{moneyVnd(r.amountPaid)}</td>
+                  {!isPaymentDateMode && (
+                  <>
                   <td style={{ ...tdStyle, textAlign: "right" }}>
                     {r.billingType === "VOLUNTARY" ? "—" : moneyVnd(r.amountRemaining)}
                   </td>
                   <td style={tdStyle}>
                     <StatusBadge status={r.status} billingType={r.billingType} />
                   </td>
+                  </>
+                  )}
                   <td style={tdStyle}>{formatDateTime(r.lastPaidAt)}</td>
                 </tr>
               ))}
               {!loadingTable && detailPage.items.length === 0 && (
                 <tr>
-                  <td style={{ ...tdStyle, textAlign: "center", color: "#64748b", padding: 24 }} colSpan={10}>
+                  <td style={{ ...tdStyle, textAlign: "center", color: "#64748b", padding: 24 }} colSpan={isPaymentDateMode ? 7 : 10}>
                     Không có dữ liệu báo cáo phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -1072,15 +1153,19 @@ export default function StatisticsPage() {
                     Tổng theo bộ lọc ({detailPage.totalElements} bản ghi) — Đóng góp tự nguyện:{" "}
                     {moneyVnd(detailPage.summary.voluntaryCollected)}
                   </td>
-                  <td style={{ ...tdStyle, textAlign: "right" }}>{moneyVnd(detailPage.summary.totalDue)}</td>
+                  {!isPaymentDateMode && (
+                    <td style={{ ...tdStyle, textAlign: "right" }}>{moneyVnd(detailPage.summary.totalDue)}</td>
+                  )}
                   <td style={{ ...tdStyle, textAlign: "right" }}>
                     {moneyVnd(
                       Number(detailPage.summary.totalPaid || 0) +
                         Number(detailPage.summary.voluntaryCollected || 0)
                     )}
                   </td>
-                  <td style={{ ...tdStyle, textAlign: "right" }}>{moneyVnd(detailPage.summary.totalRemaining)}</td>
-                  <td style={tdStyle} colSpan={2} />
+                  {!isPaymentDateMode && (
+                    <td style={{ ...tdStyle, textAlign: "right" }}>{moneyVnd(detailPage.summary.totalRemaining)}</td>
+                  )}
+                  <td style={tdStyle} colSpan={isPaymentDateMode ? 1 : 2} />
                 </tr>
               </tfoot>
             )}

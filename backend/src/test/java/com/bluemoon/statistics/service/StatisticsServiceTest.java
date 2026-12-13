@@ -200,6 +200,7 @@ class StatisticsServiceTest {
         OverviewResponse decCash = service.getOverview(
                 new StatisticsFilter(2026, 12, null, null, null, null, null, null, DateMode.PAYMENT_DATE));
         assertAmount("0", decCash.totalCollected());
+        assertAmount("750000", decCash.totalDue()); // phải thu vẫn tính theo kỳ dù tiền về tháng sau
 
         OverviewResponse janCash = service.getOverview(
                 new StatisticsFilter(2027, 1, null, null, null, null, null, null, DateMode.PAYMENT_DATE));
@@ -331,5 +332,57 @@ class StatisticsServiceTest {
 
         FeeItem noCycle = feeItem(6L, "Khác", "SERVICE", "MANDATORY_AREA", null, null);
         assertEquals(java.time.YearMonth.of(2026, 11), StatisticsService.resolveBillingYearMonth(noCycle));
+    }
+    @Test
+    void paymentDateModeStillCountsFeesNobodyHasPaid() {
+        Household h1 = household(1L, "P0501", "Nguyen Van A", "75.00");
+        Household h2 = household(2L, "P0502", "Tran Thi B", "80.00");
+        FeeItem decFee = feeItem(1L, "Phí dịch vụ 12/2026", "SERVICE", "MANDATORY_AREA", "2026-12", LocalDate.of(2026, 12, 31));
+        FeeCollection paid = collection(10L, decFee, h1, "600000", "600000", "PAID", LocalDateTime.of(2026, 12, 5, 9, 0));
+        FeeCollection unpaid = collection(11L, decFee, h2, "640000", "0", "UNPAID", null);
+        FeePayment p1 = payment(1L, paid, "600000", LocalDateTime.of(2026, 12, 5, 9, 0), "Tiền mặt");
+
+        when(repo.findAllFeeItems()).thenReturn(List.of(decFee));
+        when(repo.findAllCollectionsWithDetails()).thenReturn(List.of(paid, unpaid));
+        when(repo.findAllPaymentsWithDetails()).thenReturn(List.of(p1));
+
+        StatisticsFilter allBilling = new StatisticsFilter(null, null, null, null, null, null, null, null, DateMode.BILLING_PERIOD);
+        StatisticsFilter allCash = new StatisticsFilter(null, null, null, null, null, null, null, null, DateMode.PAYMENT_DATE);
+
+        // Bộ lọc để "tất cả": hai chế độ phải ra cùng tổng phải thu và cùng số nợ
+        OverviewResponse billing = service.getOverview(allBilling);
+        OverviewResponse cash = service.getOverview(allCash);
+        assertAmount("1240000", billing.totalDue());
+        assertAmount("1240000", cash.totalDue());
+        assertAmount("640000", cash.totalRemaining());
+        assertAmount("600000", cash.totalCollected());
+        assertEquals(1L, cash.unpaidHouseholds()); // hộ chưa nộp gì vẫn được tính là chưa nộp
+        assertEquals(1L, cash.paymentCount());
+
+        CategoryStatItem service1 = service.getCategoryStats(allCash).get(0);
+        assertAmount("1240000", service1.totalDue());
+        assertAmount("640000", service1.totalRemaining());
+        assertAmount("600000", service1.totalCollected());
+        assertEquals(1L, service1.incompleteHouseholds());
+    }
+
+    @Test
+    void paymentDateModeShowsLatePaymentWithoutDebtOfAnotherPeriod() {
+        Household h1 = household(1L, "P0501", "Nguyen Van A", "75.00");
+        FeeItem decFee = feeItem(1L, "Phí dịch vụ 12/2026", "SERVICE", "MANDATORY_AREA", "2026-12", LocalDate.of(2026, 12, 31));
+        FeeCollection c1 = collection(10L, decFee, h1, "750000", "750000", "PAID", LocalDateTime.of(2027, 1, 5, 10, 0));
+        FeePayment p1 = payment(1L, c1, "750000", LocalDateTime.of(2027, 1, 5, 10, 0), "Nộp trễ");
+
+        when(repo.findAllFeeItems()).thenReturn(List.of(decFee));
+        when(repo.findAllCollectionsWithDetails()).thenReturn(List.of(c1));
+        when(repo.findAllPaymentsWithDetails()).thenReturn(List.of(p1));
+
+        // Tháng 1/2027 theo ngày thực thu: có tiền về cho phí tháng 12, nhưng tháng 1 không có khoản phải thu nào
+        List<CategoryStatItem> jan = service.getCategoryStats(
+                new StatisticsFilter(2027, 1, null, null, null, null, null, null, DateMode.PAYMENT_DATE));
+        assertEquals(1, jan.size());
+        assertAmount("750000", jan.get(0).totalCollected());
+        assertAmount("0", jan.get(0).totalDue());
+        assertAmount("0", jan.get(0).totalRemaining());
     }
 }
