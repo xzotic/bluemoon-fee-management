@@ -1,48 +1,75 @@
-# Architecture and ERD
+# Kiến trúc hệ thống Blue Moon
 
-## 1. Overview
+Tài liệu mô tả cách hệ thống được tổ chức: các tầng, các module, cơ sở dữ liệu, phân quyền và các quy tắc nghiệp vụ chính. Hướng dẫn cài đặt nằm trong `README.md`.
+
+## 1. Tổng quan
 
 ```
-Browser (React + Vite, :5173)
-        │  HTTPS/JSON, header  Authorization: Bearer <JWT>
+Trình duyệt (React + Vite, cổng 5173)
+        │  JSON qua HTTP, header Authorization: Bearer <JWT>
         ▼
-Spring Boot REST API (:8080)  /api/v1/**
+API REST Spring Boot (cổng 8080), đường dẫn /api/v1/**
   controller → service → repository (Spring Data JPA)
         │
         ▼
-MySQL 8  (database bluemoon_db)
+MySQL (cơ sở dữ liệu bluemoon_db)
 ```
 
-- **Authentication:** `POST /api/v1/auth/login` returns a JWT. `SecurityConfig` contains a filter that reads the `Authorization` header, validates the token with `JwtService` and sets the logged-in user. All endpoints except login and register require a valid token; otherwise the API answers `401`.
-- **Frontend:** `AuthContext` keeps the logged-in user and stores the token in `localStorage` (`bluemoon_token`). `ProtectedRoute` blocks pages when not signed in. `Layout` provides the shared sidebar and header; each module adds its pages under it in `App.jsx`. `api/authApi.js` exports a shared axios instance that attaches the token to every request.
-- **Packages:** `com.bluemoon.BluemoonApplication` is the entry point in the root package. Each module is a sub-package `com.bluemoon.<module>` with `controller / service / repository / entity / dto`. The existing example is `com.bluemoon.auth`.
-- **Schema rule:** Hibernate runs with `ddl-auto=validate`, so entities must match `database/schema.sql` exactly.
+Backend chia ba tầng:
 
-## 2. Modules and owners
+| Tầng | Vai trò |
+|---|---|
+| Controller | Nhận request, kiểm tra dữ liệu vào bằng `@Valid`, gọi service, trả JSON. |
+| Service | Chứa toàn bộ quy tắc nghiệp vụ và giao dịch (`@Transactional`). |
+| Repository | Truy vấn cơ sở dữ liệu qua Spring Data JPA và JPQL. |
 
-| Module | Backend package | URL prefix | Frontend route | Tables |
+Mỗi module là một package `com.bluemoon.<module>` có các thư mục con `controller`, `service`, `repository`, `entity`, `dto`. Điểm khởi chạy là `com.bluemoon.BluemoonApplication`.
+
+Hibernate chạy với `ddl-auto=validate`: khi khởi động, backend kiểm tra các entity có khớp đúng với `database/schema.sql` không, và dừng lại nếu không khớp.
+
+## 2. Các module
+
+| Module | Package | Đường dẫn API | Trang frontend | Bảng dữ liệu |
 |---|---|---|---|---|
-| Accounts | `com.bluemoon.auth` | `/api/v1/auth` | `/login`, `/register`, `/profile` | `users` |
-| Residents & apartments | `com.bluemoon.resident` | `/api/v1/apartments`, `/households`, `/residents` (+ `/residents/{id}/changes`) | `/residents` | `apartments`, `households`, `residents`, `residency_changes` |
-| Fees & collection | `com.bluemoon.fee` | `/api/v1/fee-items`, `/api/v1/fee-collections` | `/fees` | `fee_items`, `fee_collections`, `fee_payments` |
-| Statistics | `com.bluemoon.statistics` | `/api/v1/statistics` | `/statistics` | read-only on the fee tables (see `docs/STATISTICS_MODULE.md`) |
-| v2.0 extras | `com.bluemoon.extras` | `/api/v1/vehicles`, `/api/v1/vehicles/parking-fees`, `/api/v1/utilities` | `/extras/vehicles`, `/extras/parking`, `/extras/utilities` | `vehicles`, `utility_settings`, `utility_tariffs`, `meter_readings` (see `docs/EXTRAS_MODULE.md`) |
+| Tài khoản | `auth` | `/auth`, `/accounts` | `/login`, `/register`, `/profile`, `/accounts` | `users` |
+| Căn hộ và nhân khẩu | `resident` | `/apartments`, `/households`, `/residents` | `/residents` | `apartments`, `households`, `residents`, `residency_changes` |
+| Khoản thu và thu phí | `fee` | `/fee-items`, `/fee-collections` | `/fees` | `fee_items`, `fee_collections`, `fee_payments` |
+| Thống kê và báo cáo | `statistics` | `/statistics` | `/statistics` | chỉ đọc các bảng phí |
+| Dịch vụ v2.0 | `extras` | `/vehicles`, `/vehicles/parking-fees`, `/utilities` | `/extras/vehicles`, `/extras/parking`, `/extras/utilities` | `vehicles`, `utility_settings`, `utility_tariffs`, `meter_readings` |
+| Dùng chung | `common` | – | – | – |
 
-## 3. Entity relationship diagram (current schema)
+`common.GlobalExceptionHandler` chuyển mọi lỗi thành JSON dạng `{ "status": ..., "message": ... }`. Frontend hiển thị trực tiếp nội dung `message` cho người dùng.
+
+## 3. Frontend
+
+| Thành phần | Vai trò |
+|---|---|
+| `auth/AuthContext` | Giữ thông tin người đang đăng nhập; lưu token trong `localStorage` (khóa `bluemoon_token`). |
+| `auth/ProtectedRoute` | Chuyển về trang đăng nhập khi chưa đăng nhập. Hiện màn hình chờ duyệt khi tài khoản chưa được duyệt. |
+| `components/Layout` | Thanh menu bên trái chia bốn nhóm (Quản lý, Tài chính, Dịch vụ, Hệ thống). Thanh trên cùng có menu người dùng (thông tin cá nhân, đăng xuất). Trên màn hình hẹp, menu thu vào một nút. |
+| `api/*.js` | Mỗi module một file. Tất cả dùng chung một instance axios, tự gắn token vào mỗi request. |
+| `pages/*` | Mỗi trang ứng với một mục trong menu. |
+
+Biểu đồ thống kê vẽ bằng Recharts.
+
+## 4. Sơ đồ quan hệ dữ liệu
+
+Cơ sở dữ liệu có 12 bảng.
 
 ```mermaid
 erDiagram
+    users ||--o{ users : "reviewed_by"
     users ||--o{ fee_items : "created_by"
     users ||--o{ fee_collections : "collected_by"
-    apartments ||--o{ households : "has"
-    households ||--o{ residents : "has members"
-    residents ||--o{ residency_changes : "history"
-    households ||--o{ fee_collections : "owes"
-    fee_items ||--o{ fee_collections : "generates"
-    fee_collections ||--o{ fee_payments : "paid by"
     users ||--o{ fee_payments : "collected_by"
-    households ||--o{ vehicles : "registers"
-    households ||--o{ meter_readings : "has readings"
+    apartments ||--o{ households : "có"
+    households ||--o{ residents : "gồm"
+    residents ||--o{ residency_changes : "lịch sử"
+    households ||--o{ fee_collections : "phải nộp"
+    fee_items ||--o{ fee_collections : "sinh ra"
+    fee_collections ||--o{ fee_payments : "được nộp qua"
+    households ||--o{ vehicles : "đăng ký"
+    households ||--o{ meter_readings : "chỉ số"
 
     users {
         bigint id PK
@@ -52,6 +79,8 @@ erDiagram
         varchar email UK
         varchar phone
         varchar status
+        bigint reviewed_by FK
+        timestamp reviewed_at
         boolean is_active
         timestamp created_at
         timestamp updated_at
@@ -90,6 +119,36 @@ erDiagram
         varchar recorded_by
         timestamp created_at
     }
+    fee_items {
+        bigint id PK
+        varchar name
+        varchar category
+        varchar billing_type
+        decimal unit_price
+        varchar billing_cycle
+        varchar description
+        date due_date
+        bigint created_by FK
+        timestamp created_at
+    }
+    fee_collections {
+        bigint id PK
+        bigint fee_item_id FK
+        bigint household_id FK
+        decimal amount_due
+        decimal amount_paid
+        varchar status
+        timestamp paid_at
+        bigint collected_by FK
+    }
+    fee_payments {
+        bigint id PK
+        bigint collection_id FK
+        decimal amount
+        timestamp paid_at
+        bigint collected_by FK
+        varchar note
+    }
     vehicles {
         bigint id PK
         bigint household_id FK
@@ -121,72 +180,163 @@ erDiagram
         decimal current_index
         decimal consumption
         decimal amount
-    }
-    fee_items {
-        bigint id PK
-        varchar name
-        varchar category
-        varchar billing_type
-        decimal unit_price
-        varchar billing_cycle
-        varchar description
-        date due_date
-        bigint created_by FK
         timestamp created_at
-    }
-    fee_payments {
-        bigint id PK
-        bigint collection_id FK
-        decimal amount
-        timestamp paid_at
-        bigint collected_by FK
-        varchar note
-    }
-    fee_collections {
-        bigint id PK
-        bigint fee_item_id FK
-        bigint household_id FK
-        decimal amount_due
-        decimal amount_paid
-        varchar status
-        timestamp paid_at
-        bigint collected_by FK
     }
 ```
 
-## 4. Access control
+**Ràng buộc duy nhất:**
+- `fee_collections(fee_item_id, household_id)`: mỗi hộ chỉ có một dòng phải nộp cho mỗi khoản thu.
+- `meter_readings(household_id, utility_type, billing_cycle)`: mỗi hộ có một chỉ số cho mỗi loại dịch vụ mỗi tháng.
+- `utility_tariffs(utility_type, tier_no)`: mỗi bậc giá chỉ xuất hiện một lần.
 
-There are no separate roles: every approved account can use every feature. New accounts must be accepted first.
+## 5. Xác thực và phân quyền
 
-| Account status | What it can do |
+### Xác thực
+`POST /api/v1/auth/login` trả về một JWT.
+
+`SecurityConfig` có một bộ lọc chạy trên mọi request:
+1. đọc header `Authorization`;
+2. kiểm tra token bằng `JwtService`;
+3. đọc trạng thái tài khoản từ cơ sở dữ liệu.
+
+Vì trạng thái được đọc lại ở mỗi request, việc duyệt hay từ chối có hiệu lực ngay, kể cả với token đã cấp trước đó.
+
+Mật khẩu được lưu dưới dạng chuỗi băm BCrypt.
+
+### Phân quyền
+Hệ thống không chia vai trò: mọi tài khoản đã duyệt dùng được mọi chức năng.
+
+| Trạng thái | Quyền |
 |---|---|
-| `PENDING` (just registered) | Sign in, see and edit its own profile (`/api/v1/auth/**`). Every other endpoint returns `403`, and the frontend shows the waiting-for-approval screen. |
-| `APPROVED` | Everything: residents, fees and payments, statistics, v2.0 services, and the account review screen (`/api/v1/accounts`). |
-| `REJECTED` | Same as `PENDING`; the screen says the account was refused. An approved account can approve it again later. |
+| `PENDING` (mới đăng ký) | Đăng nhập, xem và sửa hồ sơ của mình (`/api/v1/auth/**`). Mọi API khác trả về 403; giao diện hiện màn hình chờ duyệt. |
+| `APPROVED` | Toàn bộ chức năng, kể cả duyệt tài khoản khác. |
+| `REJECTED` | Như `PENDING`, nhưng màn hình báo tài khoản đã bị từ chối. Tài khoản đã duyệt có thể duyệt lại sau. |
 
-Any approved account can approve or reject the others (`POST /api/v1/accounts/{id}/approve|reject`). Nobody can review their own account, and the last approved account cannot be locked, so the board can never lock itself out. The JWT filter reads the status from the database on every request, so a decision takes effect at once, even for tokens that are already issued. In the frontend, `ProtectedRoute` shows `PendingApprovalPage` instead of the app while `user.status !== "APPROVED"`.
+Request không có token hoặc token không hợp lệ nhận 401.
 
-The seed accounts `admin` and `thukyc1` are approved; `nguoimoi` is pending, to demonstrate the flow. For a database created before this change, run `database/migrations/2026-12-10-account-approval.sql`.
+Hai quy tắc về duyệt tài khoản:
+- không ai tự duyệt hoặc tự từ chối tài khoản của mình;
+- không thể từ chối tài khoản đã duyệt cuối cùng, để Ban quản trị không bao giờ tự khóa mình khỏi hệ thống.
 
-## 5. Key business rules
+## 6. Quy tắc nghiệp vụ
 
-- **Mandatory fees** (service, management): `amount_due = unit_price × apartments.area_m2`, per month (`billing_cycle` like `2026-11`).
-- **Voluntary contributions:** collected per round, the household chooses the amount.
-- **Payment status:** `UNPAID`, `PARTIAL`, `PAID`. Every payment is a row in `fee_payments`; `fee_collections.amount_paid` is their sum. Overpayment is rejected (400).
-- **One row per household per fee** (`UNIQUE(fee_item_id, household_id)`).
-- **Price limits:** service fee 2,500–16,500 VND/m²; management fee from 7,000 VND/m².
-- **Locks:** once a fee has collections, its category/type/price cannot change and it cannot be deleted (409). A collection with payments cannot be deleted (409).
-- **Residency status:** `THUONG_TRU`, `TAM_TRU`, `TAM_VANG`.
-- **v2.0 parking:** motorbike 70,000 VND and car 1,200,000 VND per vehicle per month, one `fee_items` row per month (`category=PARKING`, `billing_type=PER_VEHICLE`).
-- **v2.0 utilities:** electricity and water are priced from meter readings with progressive tiers plus VAT and environment fee; internet is a typed amount. Each month is a `fee_items` row (`ELECTRICITY`, `WATER`, `INTERNET`, `billing_type=MANUAL`). The fee page of Member 3 collects the money; these items are created and edited only under `/extras`.
+### Khoản thu
+| Loại (`category`) | Cách tính (`billing_type`) | Quy tắc |
+|---|---|---|
+| `SERVICE` – phí dịch vụ | `MANDATORY_AREA` | 2.500 – 16.500 đ/m²/tháng; mỗi tháng chỉ một khoản. |
+| `MANAGEMENT` – phí quản lý | `MANDATORY_AREA` | Từ 7.000 đ/m²/tháng; mỗi tháng chỉ một khoản. |
+| `CONTRIBUTION` – đóng góp | `VOLUNTARY` | Hộ tự quyết số tiền. Kỳ có thể là tháng, quý (`2026-Q4`), năm hoặc để trống. |
+| `PARKING` – gửi xe | `PER_VEHICLE` | Xe máy 70.000 đ, ô tô 1.200.000 đ mỗi xe mỗi tháng. |
+| `ELECTRICITY`, `WATER` | `MANUAL` | Tính từ chỉ số công tơ theo giá bậc thang (mục 7). |
+| `INTERNET` | `MANUAL` | Nhập số tiền cho từng hộ. |
 
-## 6. Main flow
+- **Khoản bắt buộc theo diện tích:** `amount_due = unit_price × area_m2`. Bấm *Sinh danh sách* (`POST /fee-items/{id}/generate-collections`) để tạo dòng phải nộp cho mọi hộ.
+- **Khóa khoản thu:** khi đã có hộ được lập khoản phải nộp, loại phí và đơn giá không sửa được và khoản thu không xóa được (409). Khoản phải nộp đã có lần nộp tiền cũng không xóa được.
 
-Register → sign in → create a fee item → press “Sinh danh sách” (`POST /fee-items/{id}/generate-collections`) to create a `fee_collections` row for each household → record payments (`POST /fee-collections/{id}/pay`) → statistics read `fee_collections` and `fee_payments`.
+### Thu phí
+- Trạng thái của một khoản phải nộp: `UNPAID`, `PARTIAL`, `PAID`.
+- Mỗi lần nộp là một dòng trong `fee_payments`; `fee_collections.amount_paid` bằng tổng các lần nộp.
+- Nộp quá số còn thiếu bị từ chối (400).
 
-## 7. Residents module notes
+### Nhân khẩu
+- **Loại căn hộ:** `RESIDENTIAL`, `KIOT`, `PENTHOUSE`. Số tầng từ 1 đến 30.
+- **Trạng thái cư trú:** `THUONG_TRU`, `TAM_TRU`, `TAM_VANG`.
+- **Biến động:** `POST /residents/{id}/changes` ghi một biến động (`TAM_TRU`, `TAM_VANG`, `TRO_VE`, `CHUYEN_DEN`, `CHUYEN_DI`, `KHAC`) và cập nhật trạng thái hiện tại của nhân khẩu. `TRO_VE` và `CHUYEN_DEN` đưa nhân khẩu về `THUONG_TRU`.
 
-- **Apartment types:** `RESIDENTIAL`, `KIOT`, `PENTHOUSE` (validated). Floors 1 to 30.
-- **Residency events:** `POST /api/v1/residents/{id}/changes` records an event with dates (`TAM_TRU`, `TAM_VANG`, `TRO_VE`, `CHUYEN_DEN`, `CHUYEN_DI`, `KHAC`) and updates the resident's current status; `GET` returns the history, newest first.
-- **Errors:** every error returns JSON `{ "status": ..., "message": ... }` (see `GlobalExceptionHandler`), which the frontend displays.
-- **Export:** the residents page exports apartments, households and residents to CSV (Excel-compatible) and can print the lists.
+## 7. Dịch vụ v2.0
+
+Phí gửi xe, điện, nước và internet không có bảng thu tiền riêng. Mỗi loại phí của mỗi tháng là một dòng trong `fee_items`; số tiền từng hộ phải nộp nằm trong `fee_collections`.
+
+Nhờ vậy, việc thu tiền, lịch sử nộp và thống kê dùng lại nguyên các chức năng của module `fee` và `statistics`. `ExtraFeeItemProvider` tìm hoặc tạo khoản thu theo cặp (loại phí, tháng), nên mỗi loại phí mỗi tháng chỉ có một khoản.
+
+### Gửi xe
+- Biển số được chuẩn hóa (in hoa, bỏ khoảng trắng thừa). Mỗi biển số chỉ đăng ký một lần (409 nếu trùng).
+- `GET /vehicles/parking-fees/preview` cho xem trước số tiền của từng hộ mà không lưu gì.
+- `POST /vehicles/parking-fees/generate` có thể chạy lại an toàn:
+  - hộ chưa nộp được cập nhật theo số xe hiện tại;
+  - hộ đã có lần nộp tiền được giữ nguyên.
+- Ví dụ: hộ có 2 xe máy và 1 ô tô nộp 2 × 70.000 + 1.200.000 = 1.340.000 đ/tháng.
+
+### Điện và nước
+- **Chỉ số:** Ban quản trị nhập chỉ số mới; chỉ số cũ lấy tự động từ tháng trước. Chỉ số mới nhỏ hơn chỉ số cũ bị từ chối.
+- **Cách tính (`TieredPricing`):**
+  - mỗi bậc chỉ tính cho phần tiêu thụ nằm trong bậc đó;
+  - sau đó cộng VAT và phí bảo vệ môi trường;
+  - giao diện tính thử theo cùng công thức để hiện số tiền ngay khi gõ, nhưng số được lưu là số do server tính.
+- **Biểu giá điện mẫu:** 5 bậc (1.901 / 2.289 / 2.894 / 3.456 / 3.844 đ/kWh, chưa VAT), VAT 8%. Ví dụ 300 kWh là 708.400 đ, cộng VAT thành 765.072 đ.
+- **Biểu giá nước mẫu:** chỉ là số minh họa.
+- **Sửa biểu giá:** cả điện và nước sửa được trên giao diện (nút *Sửa biểu giá*, `PUT /utilities/tariffs`).
+- **Khóa chỉ số:**
+  - chỉ số của hộ đã nộp tiền bị khóa;
+  - một tháng bị khóa khi tháng sau đã có chỉ số, vì chỉ số cũ của tháng sau lấy từ tháng này.
+
+### Xóa khoản thu của một tháng
+`DELETE /vehicles/parking-fees` và `DELETE /utilities/bills` xóa trọn gói hoặc không xóa gì:
+- nếu có ít nhất một hộ đã nộp tiền, trả về 409, vì lần nộp tiền là chứng từ cần đối soát;
+- nếu chưa hộ nào nộp, xóa các dòng phải nộp rồi xóa khoản thu.
+
+## 8. Thống kê
+
+Module `statistics` chỉ đọc dữ liệu, không ghi vào bảng nào.
+
+### Hai cách xem theo thời gian (`dateMode`)
+| Chế độ | Gom số liệu theo | Hiển thị |
+|---|---|---|
+| `BILLING_PERIOD` – theo kỳ khoản thu | Kỳ của khoản thu (`billing_cycle`) | Phải thu, đã thu, còn thiếu, tỷ lệ thu, số hộ đã nộp đủ / nộp một phần / chưa nộp |
+| `PAYMENT_DATE` – theo ngày thực thu | Ngày tiền thực sự được nộp (`fee_payments.paid_at`) | Chỉ số liệu tiền đã thu |
+
+Ví dụ: phí tháng 12 được nộp vào tháng 1 thì được tính vào tháng 12 ở chế độ thứ nhất và vào tháng 1 ở chế độ thứ hai.
+
+Một khoản đóng góp ghi theo quý được tính vào tháng cuối của quý khi xem theo kỳ khoản thu.
+
+### Quy tắc tính
+- **Phí bắt buộc và đóng góp được tính riêng:**
+  - phí bắt buộc có số phải thu, số còn thiếu và tỷ lệ thu;
+  - khoản đóng góp chỉ thống kê tổng tiền nhận, số lượt và số hộ tham gia; hộ không đóng góp không bị tính là nợ.
+- **Không tính trùng:** `fee_collections` và `fee_payments` được truy vấn riêng, nên một khoản phải nộp có nhiều lần nộp không bị cộng `amount_due` nhiều lần.
+- **Không lỗi khi thiếu dữ liệu:** mọi phép chia kiểm tra mẫu số trước; khi không có dữ liệu, tỷ lệ là 0.
+- **Tự nhận loại phí mới:** loại phí được đọc trực tiếp từ dữ liệu, nên phí gửi xe, điện, nước, internet được thống kê mà không phải sửa module.
+
+### Xuất báo cáo
+- Excel (`.xlsx`, hai sheet, viết bằng Apache POI).
+- CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt).
+
+Cả hai dùng đúng bộ lọc đang chọn trên màn hình.
+
+## 9. Luồng nghiệp vụ chính
+
+```mermaid
+sequenceDiagram
+    actor BQT as Ban quản trị
+    participant UI as Frontend
+    participant API as Backend
+    participant DB as MySQL
+    BQT->>UI: Đăng ký tài khoản
+    UI->>API: POST /auth/register
+    API->>DB: users (PENDING)
+    Note over BQT,DB: Một tài khoản đã duyệt chấp nhận: POST /accounts/{id}/approve
+    BQT->>UI: Tạo khoản thu
+    UI->>API: POST /fee-items
+    BQT->>UI: Bấm "Sinh danh sách"
+    UI->>API: POST /fee-items/{id}/generate-collections
+    API->>DB: fee_collections cho mọi hộ (diện tích × đơn giá)
+    BQT->>UI: Ghi nhận hộ nộp tiền
+    UI->>API: POST /fee-collections/{id}/pay
+    API->>DB: fee_payments, cập nhật amount_paid và status
+    BQT->>UI: Xem thống kê, xuất Excel
+    UI->>API: GET /statistics/..., /statistics/export/excel
+    API->>DB: đọc fee_items, fee_collections, fee_payments
+```
+
+## 10. Kiểm thử
+
+Backend có 126 ca kiểm thử đơn vị trong 18 lớp, viết bằng JUnit 5 và Mockito. Chạy bằng lệnh `./mvnw test` trong thư mục `backend` (Windows: `.\mvnw.cmd test`).
+
+| Nhóm | Lớp kiểm thử |
+|---|---|
+| Tài khoản | `JwtServiceTest`, `AuthServiceTest`, `AccountServiceTest` |
+| Nhân khẩu | `ApartmentServiceTest`, `HouseholdServiceTest`, `ResidentServiceTest` |
+| Thu phí | `FeeItemServiceTest`, `FeeCollectionServiceTest` |
+| Thống kê | `StatisticsServiceTest`, `StatisticsControllerTest`, `ReportExportServiceTest` |
+| v2.0 | `VehicleServiceTest`, `ParkingFeeServiceTest`, `UtilityBillServiceTest`, `MeterReadingServiceTest`, `TieredPricingTest`, `ExtraFeeRemovalTest` |
+| Dùng chung | `GlobalExceptionHandlerTest` |
