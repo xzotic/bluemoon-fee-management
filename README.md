@@ -180,10 +180,3 @@ Kiến trúc, sơ đồ dữ liệu và quy tắc nghiệp vụ xem `docs/ARCHIT
 | Lỗi CORS trên trình duyệt | Mở ứng dụng đúng địa chỉ `http://localhost:5173`. |
 | `./mvnw: Permission denied` | Chạy `chmod +x backend/mvnw`. |
 | PowerShell báo `Unknown lifecycle phase ".run.profiles=local"` | Đặt tham số trong ngoặc kép: `"-Dspring-boot.run.profiles=local"`. |
-
-## Quy trình làm việc nhóm
-
-- Mỗi thành viên làm trên nhánh riêng (`dev_mem2` … `dev_mem5`) và mở Pull Request vào `main`.
-- Một thành viên khác xem lại rồi mới gộp.
-- Nhánh `main` luôn là bản ổn định; không ai đẩy thẳng lên `main`.
-- Thay đổi cấu trúc bảng được ghi vào `database/schema.sql` và kèm một file trong `database/migrations/`.
