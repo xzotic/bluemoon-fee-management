@@ -60,25 +60,32 @@ public class ParkingFeeService {
     /**
      * Tạo (hoặc cập nhật) khoản phí gửi xe của tháng và một khoản cho mỗi hộ có xe.
      * Chạy lại nhiều lần không sao: khoản chưa nộp được tính lại, khoản đã có tiền nộp thì giữ nguyên.
+     * Hộ không còn xe nào thì khoản chưa nộp của tháng này bị xóa.
      */
     @Transactional
     public ParkingGenerateResult generate(ParkingGenerateRequest req, String username) {
         String cycle = ExtraFeeRules.billingCycle(req.billingCycle());
         Map<Long, Tally> tally = tally();
-        if (tally.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chưa có xe nào được đăng ký");
-        }
 
-        String name = "Phí gửi xe " + ExtraFeeRules.monthLabel(cycle);
-        FeeItem fee = feeItems.findOrCreate(
-                ExtraFeeRules.PARKING, ExtraFeeRules.BILLING_PER_VEHICLE, name,
-                "Xe máy 70.000đ/xe/tháng, ô tô 1.200.000đ/xe/tháng", cycle, req.dueDate(), username);
+        FeeItem fee;
+        if (tally.isEmpty()) {
+            // Không còn xe nào: chỉ chạy tiếp nếu tháng này đã có khoản thu, để dọn các khoản chưa nộp.
+            fee = feeItems.find(ExtraFeeRules.PARKING, cycle);
+            if (fee == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Chưa có xe nào được đăng ký");
+            }
+        } else {
+            String name = "Phí gửi xe " + ExtraFeeRules.monthLabel(cycle);
+            fee = feeItems.findOrCreate(
+                    ExtraFeeRules.PARKING, ExtraFeeRules.BILLING_PER_VEHICLE, name,
+                    "Xe máy 70.000đ/xe/tháng, ô tô 1.200.000đ/xe/tháng", cycle, req.dueDate(), username);
+        }
 
         Map<Long, FeeCollection> existing = collectionRepository.search(fee.getId(), null, null, null).stream()
                 .collect(Collectors.toMap(c -> c.getHousehold().getId(), Function.identity()));
 
         List<FeeCollection> toSave = new ArrayList<>();
-        int created = 0, updated = 0, unchanged = 0, skipped = 0;
+        int created = 0, updated = 0, unchanged = 0, skipped = 0, removed = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
         for (Tally t : tally.values()) {
             BigDecimal amount = t.amount();
@@ -103,8 +110,25 @@ public class ParkingFeeService {
                 updated++;
             }
         }
+        // Hộ đã có khoản tháng này nhưng nay không còn xe.
+        List<FeeCollection> toRemove = new ArrayList<>();
+        for (FeeCollection c : existing.values()) {
+            if (tally.containsKey(c.getHousehold().getId())) {
+                continue;
+            }
+            if (c.getAmountPaid().signum() > 0) {
+                skipped++; // đã thu tiền rồi nên giữ nguyên
+            } else {
+                toRemove.add(c);
+                removed++;
+            }
+        }
         collectionRepository.saveAll(toSave);
-        return new ParkingGenerateResult(fee.getId(), fee.getName(), created, updated, unchanged, skipped, totalAmount);
+        if (!toRemove.isEmpty()) {
+            collectionRepository.deleteAll(toRemove);
+        }
+        return new ParkingGenerateResult(
+                fee.getId(), fee.getName(), created, updated, unchanged, skipped, removed, totalAmount);
     }
 
     /** Xe nhóm theo hộ, giữ thứ tự trong tòa nhà (tầng, phòng). */

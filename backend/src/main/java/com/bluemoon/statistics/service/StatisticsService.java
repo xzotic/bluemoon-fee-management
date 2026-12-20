@@ -930,14 +930,24 @@ public class StatisticsService {
             }
         }
         if (filter.fromDate() != null || filter.toDate() != null) {
-            LocalDate effectiveDate = resolveBillingEffectiveDate(f, ym);
-            if (effectiveDate == null) {
+            // Khoản có kỳ theo tháng/quý thì xét cả tháng của kỳ, giống như khi lọc theo tháng:
+            // "Tiền điện tháng 11" (hạn nộp 10/12) thuộc khoảng 01/11 – 30/11.
+            YearMonth cycleMonth = billingCycleYearMonth(f);
+            LocalDate periodStart;
+            LocalDate periodEnd;
+            if (cycleMonth != null) {
+                periodStart = cycleMonth.atDay(1);
+                periodEnd = cycleMonth.atEndOfMonth();
+            } else {
+                periodStart = periodEnd = resolveBillingEffectiveDate(f, ym);
+                if (periodStart == null) {
+                    return false;
+                }
+            }
+            if (filter.fromDate() != null && periodEnd.isBefore(filter.fromDate())) {
                 return false;
             }
-            if (filter.fromDate() != null && effectiveDate.isBefore(filter.fromDate())) {
-                return false;
-            }
-            if (filter.toDate() != null && effectiveDate.isAfter(filter.toDate())) {
+            if (filter.toDate() != null && periodStart.isAfter(filter.toDate())) {
                 return false;
             }
         }
@@ -1067,6 +1077,21 @@ public class StatisticsService {
     }
 
     static YearMonth resolveBillingYearMonth(FeeItem item) {
+        YearMonth fromCycle = billingCycleYearMonth(item);
+        if (fromCycle != null) {
+            return fromCycle;
+        }
+        if (item.getDueDate() != null) {
+            return YearMonth.from(item.getDueDate());
+        }
+        if (item.getCreatedAt() != null) {
+            return YearMonth.from(item.getCreatedAt());
+        }
+        return null;
+    }
+
+    /** Tháng lấy từ kỳ thu ("2026-11", hoặc tháng cuối quý với "2026-Q4"); null nếu kỳ không ghi tháng/quý. */
+    static YearMonth billingCycleYearMonth(FeeItem item) {
         String cycle = blankToNull(item.getBillingCycle());
         if (cycle != null) {
             Matcher ymMatcher = YEAR_MONTH_PATTERN.matcher(cycle);
@@ -1084,12 +1109,6 @@ public class StatisticsService {
                 int q = Integer.parseInt(qMatcher.group(2));
                 return YearMonth.of(y, q * 3);
             }
-        }
-        if (item.getDueDate() != null) {
-            return YearMonth.from(item.getDueDate());
-        }
-        if (item.getCreatedAt() != null) {
-            return YearMonth.from(item.getCreatedAt());
         }
         return null;
     }

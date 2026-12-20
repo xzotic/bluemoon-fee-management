@@ -15,8 +15,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -63,24 +65,34 @@ public class UtilityBillService {
         }).toList();
     }
 
-    /** Lưu số tiền đã nhập. Ô trống hoặc bằng 0 thì bỏ qua. */
+    /**
+     * Lưu số tiền đã nhập. Ô trống hoặc bằng 0 nghĩa là hộ không có khoản này trong tháng:
+     * khoản chưa nộp đã lưu trước đó bị xóa, khoản đã có tiền nộp thì giữ lại và báo cảnh báo.
+     */
     @Transactional
     public UtilitySaveResult save(UtilitySaveRequest req, String username) {
         String type = ExtraFeeRules.utilityType(req.utilityType());
         String cycle = ExtraFeeRules.billingCycle(req.billingCycle());
 
-        // Chỉ giữ các dòng có số tiền; một hộ xuất hiện hai lần thì báo lỗi.
+        // Tách dòng có số tiền và dòng để trống; một hộ xuất hiện hai lần thì báo lỗi.
         Map<Long, BigDecimal> amounts = new LinkedHashMap<>();
+        Set<Long> cleared = new LinkedHashSet<>();
         for (UtilityEntry e : req.entries()) {
-            if (e.amount() == null || e.amount().signum() <= 0) {
-                continue;
-            }
-            if (amounts.put(e.householdId(), e.amount()) != null) {
+            boolean blank = e.amount() == null || e.amount().signum() <= 0;
+            if (amounts.containsKey(e.householdId()) || cleared.contains(e.householdId())) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Hộ " + e.householdId() + " bị nhập trùng");
             }
+            if (blank) {
+                cleared.add(e.householdId());
+            } else {
+                amounts.put(e.householdId(), e.amount());
+            }
         }
-        if (amounts.isEmpty()) {
+
+        // Toàn bộ để trống chỉ hợp lệ khi tháng này đã có khoản thu (để xóa các khoản chưa nộp).
+        FeeItem existingFee = amounts.isEmpty() ? feeItems.find(type, cycle) : null;
+        if (amounts.isEmpty() && existingFee == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nhập ít nhất một số tiền lớn hơn 0");
         }
 
@@ -92,10 +104,13 @@ public class UtilityBillService {
             }
         }
 
-        String name = ExtraFeeRules.utilityLabel(type) + " " + ExtraFeeRules.monthLabel(cycle);
-        FeeItem fee = feeItems.findOrCreate(
-                type, ExtraFeeRules.BILLING_MANUAL, name,
-                "BQT thu hộ theo thông báo của nhà cung cấp", cycle, req.dueDate(), username);
+        FeeItem fee = existingFee;
+        if (fee == null) {
+            String name = ExtraFeeRules.utilityLabel(type) + " " + ExtraFeeRules.monthLabel(cycle);
+            fee = feeItems.findOrCreate(
+                    type, ExtraFeeRules.BILLING_MANUAL, name,
+                    "BQT thu hộ theo thông báo của nhà cung cấp", cycle, req.dueDate(), username);
+        }
         Map<Long, FeeCollection> existing = collectionsByHousehold(fee);
 
         List<FeeCollection> toSave = new ArrayList<>();
@@ -124,8 +139,27 @@ public class UtilityBillService {
                 updated++;
             }
         }
+
+        List<FeeCollection> toRemove = new ArrayList<>();
+        for (Long id : cleared) {
+            FeeCollection c = existing.get(id);
+            if (c == null) {
+                continue;
+            }
+            if (c.getAmountPaid().signum() > 0) {
+                warnings.add(c.getHousehold().getApartment().getRoomCode()
+                        + ": đã có thanh toán nên không xóa được khoản này");
+            } else {
+                toRemove.add(c);
+            }
+        }
+
         collectionRepository.saveAll(toSave);
-        return new UtilitySaveResult(fee.getId(), fee.getName(), created, updated, unchanged, warnings);
+        if (!toRemove.isEmpty()) {
+            collectionRepository.deleteAll(toRemove);
+        }
+        return new UtilitySaveResult(
+                fee.getId(), fee.getName(), created, updated, unchanged, toRemove.size(), warnings);
     }
 
     /** Xóa hóa đơn tháng này của một dịch vụ cho mọi hộ; không cho xóa nếu đã có hộ nộp. */
