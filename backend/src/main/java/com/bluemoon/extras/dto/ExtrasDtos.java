@@ -53,8 +53,14 @@ public class ExtrasDtos {
             int updated,
             int unchanged,
             int skippedHasPayments,
+            int removed,
             BigDecimal totalAmount
-    ) {}
+    ) {
+        public ParkingGenerateResult(Long feeItemId, String feeItemName, int created, int updated,
+                                     int unchanged, int skippedHasPayments, BigDecimal totalAmount) {
+            this(feeItemId, feeItemName, created, updated, unchanged, skippedHasPayments, 0, totalAmount);
+        }
+    }
 
     // ---------- Điện / nước / internet ----------
     /** Số tiền tháng này của một hộ, lấy từ thông báo của nhà cung cấp. */
@@ -88,8 +94,14 @@ public class ExtrasDtos {
             int created,
             int updated,
             int unchanged,
+            int removed,
             List<String> warnings
-    ) {}
+    ) {
+        public UtilitySaveResult(Long feeItemId, String feeItemName, int created, int updated,
+                                 int unchanged, List<String> warnings) {
+            this(feeItemId, feeItemName, created, updated, unchanged, 0, warnings);
+        }
+    }
 
     /** Kết quả xóa khoản thu của một tháng (gửi xe, điện, ...) cùng các khoản của từng hộ. */
     public record DeleteFeeResult(

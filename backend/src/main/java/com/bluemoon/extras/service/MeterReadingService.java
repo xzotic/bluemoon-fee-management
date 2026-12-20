@@ -199,7 +199,7 @@ public class MeterReadingService {
         }
         if (bills.isEmpty()) {
             return new UtilitySaveResult(fee == null ? null : fee.getId(), fee == null ? null : fee.getName(),
-                    0, 0, 0, warnings);
+                    0, 0, 0, toRemove.size(), warnings);
         }
 
         UtilitySaveResult saved = utilityBillService.save(
@@ -207,7 +207,7 @@ public class MeterReadingService {
         List<String> allWarnings = new ArrayList<>(warnings);
         allWarnings.addAll(saved.warnings());
         return new UtilitySaveResult(saved.feeItemId(), saved.feeItemName(),
-                saved.created(), saved.updated(), saved.unchanged(), allWarnings);
+                saved.created(), saved.updated(), saved.unchanged(), toRemove.size() + saved.removed(), allWarnings);
     }
 
     /**

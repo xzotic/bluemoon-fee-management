@@ -25,7 +25,11 @@ const STATUS_LABELS = { UNPAID: "Chưa nộp", PARTIAL: "Nộp một phần", PA
 const STATUS_COLORS = { UNPAID: "#b91c1c", PARTIAL: "#b45309", PAID: "#15803d" };
 
 const money = (v) => `${Number(v || 0).toLocaleString("vi-VN")} đ`;
-const thisMonth = () => new Date().toISOString().slice(0, 7); // "2026-12", định dạng kỳ thu của API
+// Tháng hiện tại theo giờ máy (không dùng toISOString vì đó là giờ UTC).
+const thisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}; // "2026-12", định dạng kỳ thu của API
 
 const right = { textAlign: "right" };
 
@@ -332,6 +336,7 @@ function ParkingTab({ canEdit, showError, showMsg }) {
     try {
       const r = await parkingApi.generate({ billingCycle: cycle, dueDate: dueDate || null });
       let text = `Đã tạo ${r.created} hộ, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}.`;
+      if (r.removed > 0) text += ` Xóa ${r.removed} hộ không còn xe.`;
       if (r.skippedHasPayments > 0) text += ` ${r.skippedHasPayments} hộ đã có thanh toán nên không đổi số tiền.`;
       showMsg(`${text} Vào mục Khoản thu & Thu phí để thu tiền.`);
     } catch (e) {
@@ -884,16 +889,21 @@ function UtilitiesTab({ canEdit, showError, showMsg }) {
   }, [utilityType]);
 
   const save = async () => {
+    // Ô có số tiền thì lưu; ô để trống của hộ đã có khoản tháng này thì gửi lên để xóa khoản đó.
     const entries = rows
-      .filter((r) => Number(amounts[r.householdId]) > 0)
-      .map((r) => ({ householdId: r.householdId, amount: Number(amounts[r.householdId]) }));
+      .filter((r) => Number(amounts[r.householdId]) > 0 || r.collectionId != null)
+      .map((r) => {
+        const amount = Number(amounts[r.householdId]);
+        return { householdId: r.householdId, amount: amount > 0 ? amount : null };
+      });
     if (entries.length === 0) {
       showError({ message: "Nhập số tiền cho ít nhất một hộ" });
       return;
     }
     try {
       const r = await utilityApi.save({ utilityType, billingCycle: cycle, dueDate: dueDate || null, entries });
-      showMsg(`${r.feeItemName}: tạo ${r.created}, cập nhật ${r.updated}, giữ nguyên ${r.unchanged}. Vào mục Khoản thu & Thu phí để thu tiền.`);
+      const removedText = r.removed > 0 ? `, xóa ${r.removed}` : "";
+      showMsg(`${r.feeItemName}: tạo ${r.created}, cập nhật ${r.updated}${removedText}, giữ nguyên ${r.unchanged}. Vào mục Khoản thu & Thu phí để thu tiền.`);
       await load();
       setWarnings(r.warnings || []);
     } catch (e) {

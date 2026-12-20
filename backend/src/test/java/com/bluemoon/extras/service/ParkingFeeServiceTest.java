@@ -5,7 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.bluemoon.extras.dto.ExtrasDtos.ParkingGenerateRequest;
@@ -187,7 +188,7 @@ class ParkingFeeServiceTest {
                 () -> service.generate(new ParkingGenerateRequest("2026-11", null), "admin"));
 
         assertEquals(400, ex.getStatusCode().value());
-        verifyNoInteractions(feeItems);
+        verify(feeItems, never()).findOrCreate(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
